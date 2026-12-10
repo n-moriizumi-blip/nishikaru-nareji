@@ -497,7 +497,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.20.1</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.21.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -3289,11 +3289,16 @@
           if (resp.error) { alert('Googleドライブへのアクセス許可が得られませんでした'); return; }
           driveAccessToken_ = resp.access_token;
           cb(driveAccessToken_);
-        }
+        },
+        error_callback: function () { alert('Googleドライブへのアクセス許可が得られませんでした'); }
       });
     }
-    // 初回のみ同意画面を出す（2回目以降、既にトークンを取得済みならサイレントに更新される）。
-    driveTokenClient_.requestAccessToken({ prompt: driveAccessToken_ ? '' : 'consent' });
+    // prompt:''（毎回。2026-12-10修正）：driveAccessToken_の有無でconsentを強制していた従来の書き方は、
+    // ページを再読み込みするとdriveAccessToken_が必ずnullに戻るため、以前に許可済みでも毎回フル同意画面が
+    // 出てしまっていた（ユーザー指摘）。prompt:''はGoogle側に判断を委ねる書き方で、既に許可済みなら
+    // 画面を出さずサイレントにトークンを再取得し、未許可（初回）のときだけ同意画面を出す。
+    // QMSポータルの同種の実装（zsDrivePick_）も常にprompt:''を使っており、この挙動を確認済み。
+    driveTokenClient_.requestAccessToken({ prompt: '' });
   }
 
   // 選んだファイルをFileオブジェクトの配列にして渡す（通常のinput[type=file]と同じ形で
@@ -3301,19 +3306,27 @@
   function openDrivePicker_(onFilesReady) {
     ensureGapiPicker_(function () {
       getDriveAccessToken_(function (token) {
-        // setIncludeFolders(true)：フォルダの中へ入って探せるようにする（2026-12-10、
-        // ユーザー指摘で変更。falseのままだと「最近使ったファイル」の一覧しか出ずフォルダをたどれなかった）。
-        // setSelectFolderEnabledは引き続きfalseのまま＝フォルダ自体は選べず、あくまで中を見るためだけ。
-        var view = new google.picker.DocsView(google.picker.ViewId.DOCS)
-          .setIncludeFolders(true)
-          .setSelectFolderEnabled(false)
-          .setMimeTypes('image/png,image/jpeg,image/gif,image/webp,application/pdf');
+        // タブ：マイドライブ（フォルダをたどる）・共有ドライブ・共有アイテム（2026-12-10、
+        // QMSポータルの zsDrivePick_ と同じ構成に変更。setIncludeFolders(true)でフォルダの中へ
+        // 入って探せる、setSelectFolderEnabledはfalseのまま＝フォルダ自体は選べず中を見るためだけ）。
+        var DV = function () {
+          return new google.picker.DocsView(google.picker.ViewId.DOCS)
+            .setIncludeFolders(true)
+            .setSelectFolderEnabled(false)
+            .setMimeTypes('image/png,image/jpeg,image/gif,image/webp,application/pdf');
+        };
+        var my = DV().setParent('root');
+        if (my.setLabel) my.setLabel('マイドライブ'); // 無指定だとGoogleが「Google ドライブ」と出すため
         var picker = new google.picker.PickerBuilder()
+          .addView(my)
+          .addView(DV().setEnableDrives(true))
+          .addView(DV().setOwnedByMe(false))
+          .enableFeature(google.picker.Feature.SUPPORT_DRIVES)
+          .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
           .setOAuthToken(token)
           .setAppId(DRIVE_PICKER_APP_ID)
           .setLocale('ja') // 2026-12-10、ユーザー指摘で画面を日本語表示に
-          .addView(view)
-          .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+          .setTitle('添付するファイルを選ぶ')
           .setCallback(function (data) {
             if (data.action !== google.picker.Action.PICKED) return;
             var docs = data.docs || [];
