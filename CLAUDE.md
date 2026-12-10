@@ -582,6 +582,10 @@ aliases:
   - **`enterToolEdit()`の末尾**：④紙の取込確認（OCR）から遷移した場合は、読み取り結果の確認が必要なため`addingNewMemo=true`で編集フォームを開いた状態にする（見出しに「📝 紙の取込確認：内容を確認してください」）。通常の編集画面への遷移時は`editingMemoId`/`addingNewMemo`を両方falseにリセットし、フォームは一覧から外れた（非表示の）状態になる。
   - **CSS**：`.btn-add-memo`（新規追加ボタン、アンバー塗り）・`.memo-compose-form`/`.memo-compose-head`（編集中カードの強調枠）・`.memo-photo-zone`/`.memo-photo-thumbs`/`.memo-photo-thumb`/`.memo-photo-add`/`.memo-photo-menu`（QMSポータルの`.zs-th`/`.zs-fadd`/`.zs-fmenu`と同系統のサムネイル・添付ボタン・ポップアップメニュー）を新設。
   - **動作確認**：`<script>`ブロック全体を`new Function`に通して構文エラーが無いことを確認済み。実機でのタブレット操作確認は未実施（次回ユーザーに依頼）。
+  - **【v2.22.1修正】「新しい記録を追加」「編集」ボタンが反応しない不具合、デザイン2点を修正**：実機確認でユーザーから「新しい記録を追加や編集ボタンを押しても反応しない」「新しい記録を追加ボタンは無駄に大きい」「編集・削除ボタンのデザインを良くして」と報告。
+    - **原因**：`document.getElementById(id)`はDOMに現在繋がっている（文書に属している）要素しか見つけられない仕様。`renderMemoEditList()`が毎回`#memoComposeForm`を`.remove()`で外す作りのため、一度でも外れた後は`document.getElementById('toolMemoTitleNew')`等の再検索がすべて`null`を返し、`startEditMemo`/`startNewMemo`内で`null.value=...`のTypeErrorが起き、画面に何も表示されないまま処理が止まっていた。
+    - **対応**：ページ読み込み時（まだ元の位置に付いている間）に一度だけ`#memoComposeForm`への参照を変数（`memoComposeFormEl`）に保持し、以後はその変数の`.querySelector()`経由（`memoFormEl_(id)`ヘルパー）で子孫要素を探すよう、関連する全ての`document.getElementById`呼び出し（`enterToolEdit`・`renderMemoEditList`・`startEditMemo`・`startNewMemo`・`cancelEditMemo`・写真サムネイル表示・添付メニュー・OCRボタン・送信ボタン等）を修正。
+    - **デザイン**：「＋ 新しい記録を追加」ボタンを、全幅・塗り背景の大きなボタンから、点線枠＋淡い背景の控えめなボタンに変更（`.btn-add-memo`）。カードの「編集」「削除」ボタンを、下線付きの文字リンクからピル型の小さなボタン（編集はアクセント色、削除は注意色でホバー表示）に変更（`.tip-card .meta-actions button`）。
 
 - **ツールレイアウト表（数百枚、手書き）の電子化方法**：④紙の取込確認画面は実装済み（2026-08-31）。工具はマスタ化せず自由記述、Tナンバーは番号順ではなく実際の使用順のまま登録。既存分をどの順番・ペースで取り込んでいくか（利用頻度の高い図番から優先、等）の運用面の細部はまだ詰めていない。
 - **紙のツールレイアウト表にある手書きの絵（ワーク図）の扱い方が未定。** AIは絵を再現できず文字説明に頼るしかない（原本写真自体は取込確認画面に表示されるので写真としては残る）。今後アプリ上で新しく絵を描きたい場合、①写真添付のまま運用／②アプリ内に手書きキャンバス機能を実装、のどちらにするかは、実際に使う製造課の担当者に確認してから決める方針（2026-08-31、ユーザー判断で保留）。

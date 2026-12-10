@@ -350,11 +350,13 @@
   .tip-card p { font-size: 0.9rem; margin: 0 0 8px; line-height: 1.65; white-space: pre-wrap; }
   .tip-card p.tip-sub { font-size: 0.76rem; color: var(--ink-soft); margin-top: -4px; }
   .tip-card .meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 8px; }
-  .tip-card .meta-actions { display: flex; gap: 14px; }
+  .tip-card .meta-actions { display: flex; gap: 8px; }
   .tip-card .meta-actions button {
     font-family: inherit; font-size: 0.76rem; font-weight: 700; color: var(--ink-soft);
-    background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline;
+    background: var(--surface-2); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; cursor: pointer;
   }
+  .tip-card .meta-actions button[data-act="edit"]:hover { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+  .tip-card .meta-actions button[data-act="delete"]:hover { background: var(--alert-soft); color: var(--alert-ink); border-color: var(--alert); }
   .tip-card img.tip-photo { max-width: 100%; border-radius: 4px; margin-bottom: 8px; display: block; border: 1px solid var(--line); }
   .tip-card .tip-photos { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 8px; scroll-snap-type: x mandatory; }
   .tip-card .tip-photos img.tip-photo { flex: 0 0 88%; max-width: 88%; margin-bottom: 0; scroll-snap-align: start; }
@@ -394,10 +396,10 @@
   /* ツール配置メモのインライン編集（2026-12-11、ユーザー要望でアコーディオン方式に刷新）。
      「編集」を押すとその記録の枠がそのままこのカードに置き換わる（別パネルは開かない）。 */
   .btn-add-memo {
-    flex: none; width: 100%; border: 1px solid var(--accent); background: var(--accent);
-    color: #fff; font-weight: 900; font-size: 0.92rem; padding: 12px; border-radius: 9px; cursor: pointer;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+    flex: none; width: 100%; border: 2px dashed var(--accent); background: var(--accent-soft);
+    color: var(--accent-ink); font-weight: 700; font-size: 0.86rem; padding: 10px; border-radius: 8px; cursor: pointer;
   }
+  .btn-add-memo:hover { background: var(--accent); color: #fff; }
   .memo-compose-form {
     flex: none; display: flex; flex-direction: column; gap: 9px; background: var(--accent-soft);
     border: 2px solid var(--accent); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow-sm);
@@ -533,7 +535,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.22.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.22.1</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -2207,6 +2209,14 @@
   // （旧pendingMemoPhotoUrl）ではなく配列で持つ（2026-12-11、アコーディオン方式への刷新と同時に変更）。
   var memoPhotos = [];
   var memoPhotoIdSeq = 1;
+  // 【不具合修正・2026-12-11】document.getElementById()は、DOMから外れた（.remove()された）要素を
+  // 見つけられない（「文書に属している」要素しか探せない仕様）。#memoComposeFormはアコーディオン方式
+  // のため毎回DOMから外して付け直す作りなので、毎回document.getElementByIdで探し直すと、1回でも
+  // 外れた後は二度と見つからずTypeErrorで処理が止まる（「編集」「＋新しい記録を追加」が反応しない
+  // 不具合の原因だった）。ページ読み込み時（まだ元の位置に付いている間）に一度だけ参照を取得して
+  // 保持し、以後はこの変数経由（.querySelectorはDOMから外れていても自身の子孫は探せる）で探す。
+  var memoComposeFormEl = document.getElementById('memoComposeForm');
+  function memoFormEl_(id) { return memoComposeFormEl.querySelector('#' + id); }
   var COL_LABELS = { front: '正面チャック径', back: '背面チャック径', cycle: 'サイクルタイム' };
 
   // ツール配置メモ／ツールレイアウトのタブ切替（2026-10-25追加、2026-11-09に画面内タブから
@@ -2675,7 +2685,7 @@
       document.getElementById('forwardPositionInput').value = ocrData.forwardPosition || '';
       document.getElementById('programNumberInput').value = ocrData.programNumber || '';
       document.getElementById('programNumberSubInput').value = ocrData.programNumberSub || '';
-      var memoEl = document.getElementById('toolMemoNew');
+      var memoEl = memoFormEl_('toolMemoNew');
       memoEl.value = ocrData.memo || '';
       memoEl.style.height = 'auto';
       memoEl.style.height = memoEl.scrollHeight + 'px';
@@ -2693,7 +2703,7 @@
       document.getElementById('toolEditWrap').classList.add('ocr-review-mode');
       saveBtn.disabled = true;
     } else {
-      document.getElementById('toolMemoNew').style.height = '';
+      memoFormEl_('toolMemoNew').style.height = '';
       document.getElementById('toolEditWrap').classList.remove('ocr-review-mode');
       var myPositions = (currentZubanData.toolPositions || []).filter(function (p) { return String(p['機械名'] || '') === (selectedMachine || ''); });
       var grouped = groupToolPositions(myPositions);
@@ -2715,8 +2725,8 @@
       document.getElementById('forwardPositionInput').value = firstPositionValue(myPositions, '前進端位置');
       document.getElementById('programNumberInput').value = firstPositionValue(myPositions, 'プログラム番号（メイン）');
       document.getElementById('programNumberSubInput').value = firstPositionValue(myPositions, 'プログラム番号（サブ）');
-      document.getElementById('toolMemoTitleNew').value = '';
-      document.getElementById('toolMemoNew').value = '';
+      memoFormEl_('toolMemoTitleNew').value = '';
+      memoFormEl_('toolMemoNew').value = '';
 
       banner.classList.add('hidden');
       saveBtn.disabled = false;
@@ -2732,14 +2742,14 @@
     editingMemoId = null;
     if (ocrData) {
       addingNewMemo = true;
-      document.getElementById('memoComposeHead').textContent = '📝 紙の取込確認：内容を確認してください';
+      memoFormEl_('memoComposeHead').textContent = '📝 紙の取込確認：内容を確認してください';
     } else {
       addingNewMemo = false;
     }
     resetMemoPhotos_();
-    document.getElementById('memoShareCheck').checked = false;
-    document.getElementById('memoEditCancelBtn').classList.add('hidden');
-    document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoShareCheck').checked = false;
+    memoFormEl_('memoEditCancelBtn').classList.add('hidden');
+    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
     renderMemoEditList();
   }
 
@@ -3218,21 +3228,20 @@
   // addEventListenerは生き続ける）。
   function renderMemoEditList() {
     var wrap = document.getElementById('memoEditList');
-    var composeForm = document.getElementById('memoComposeForm');
-    composeForm.remove();
+    memoComposeFormEl.remove();
     wrap.innerHTML = '';
     var memos = (currentZubanData.toolMemo || [])
       .filter(function (m) { return String(m['機械名'] || '') === (selectedMachine || ''); })
       .slice().sort(function (a, b) { return new Date(a['タイムスタンプ']) - new Date(b['タイムスタンプ']); });
 
-    if (addingNewMemo) wrap.appendChild(composeForm);
+    if (addingNewMemo) wrap.appendChild(memoComposeFormEl);
 
     if (memos.length === 0) {
       if (!addingNewMemo) wrap.insertAdjacentHTML('beforeend', '<p class="status-note">まだ記録がありません</p>');
     } else {
       memos.forEach(function (m) {
         if (editingMemoId && m['投稿ID'] === editingMemoId) {
-          wrap.appendChild(composeForm);
+          wrap.appendChild(memoComposeFormEl);
         } else {
           wrap.appendChild(buildTipCard(m, { editable: true, onEdit: startEditMemo, onDelete: deleteMemo }));
         }
@@ -3247,14 +3256,14 @@
   function startEditMemo(m) {
     editingMemoId = m['投稿ID'];
     addingNewMemo = false;
-    document.getElementById('toolMemoTitleNew').value = m['タイトル'] || '';
-    document.getElementById('toolMemoNew').value = m['内容'] || '';
-    document.getElementById('memoShareCheck').checked = m['共有フラグ'] === true;
+    memoFormEl_('toolMemoTitleNew').value = m['タイトル'] || '';
+    memoFormEl_('toolMemoNew').value = m['内容'] || '';
+    memoFormEl_('memoShareCheck').checked = m['共有フラグ'] === true;
     setMemoPhotosFromField_(m['写真URL'] || '');
-    document.getElementById('memoComposeHead').textContent =
+    memoFormEl_('memoComposeHead').textContent =
       '✏️ 編集中：' + formatDate(m['タイムスタンプ']) + '　' + (m['タイトル'] || '（無題）');
-    document.getElementById('memoAddBtn').textContent = 'この内容で更新する';
-    document.getElementById('memoEditCancelBtn').classList.remove('hidden');
+    memoFormEl_('memoAddBtn').textContent = 'この内容で更新する';
+    memoFormEl_('memoEditCancelBtn').classList.remove('hidden');
     renderMemoEditList();
   }
 
@@ -3262,29 +3271,29 @@
     if (!selectedMachine) { alert('機械名を選ぶか、新しく追加してから記録してください'); return; }
     editingMemoId = null;
     addingNewMemo = true;
-    document.getElementById('toolMemoTitleNew').value = '';
-    document.getElementById('toolMemoNew').value = '';
-    document.getElementById('memoShareCheck').checked = false;
+    memoFormEl_('toolMemoTitleNew').value = '';
+    memoFormEl_('toolMemoNew').value = '';
+    memoFormEl_('memoShareCheck').checked = false;
     resetMemoPhotos_();
-    document.getElementById('memoComposeHead').textContent = '📝 新しい記録を追加';
-    document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
-    document.getElementById('memoEditCancelBtn').classList.remove('hidden');
+    memoFormEl_('memoComposeHead').textContent = '📝 新しい記録を追加';
+    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoEditCancelBtn').classList.remove('hidden');
     renderMemoEditList();
   }
 
   function cancelEditMemo() {
     editingMemoId = null;
     addingNewMemo = false;
-    document.getElementById('toolMemoTitleNew').value = '';
-    document.getElementById('toolMemoNew').value = '';
-    document.getElementById('memoShareCheck').checked = false;
+    memoFormEl_('toolMemoTitleNew').value = '';
+    memoFormEl_('toolMemoNew').value = '';
+    memoFormEl_('memoShareCheck').checked = false;
     resetMemoPhotos_();
-    document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
-    document.getElementById('memoEditCancelBtn').classList.add('hidden');
+    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoEditCancelBtn').classList.add('hidden');
     renderMemoEditList();
   }
 
-  document.getElementById('memoEditCancelBtn').addEventListener('click', cancelEditMemo);
+  memoFormEl_('memoEditCancelBtn').addEventListener('click', cancelEditMemo);
   document.getElementById('memoAddNewToggleBtn').addEventListener('click', function () {
     if (addingNewMemo) cancelEditMemo(); else startNewMemo();
   });
@@ -3559,7 +3568,7 @@
   function memoPhotoIsPdf_(url) { return /\.pdf($|\?)/i.test(String(url || '')); }
 
   function renderMemoPhotoThumbs_() {
-    var wrap = document.getElementById('memoPhotoThumbs');
+    var wrap = memoFormEl_('memoPhotoThumbs');
     wrap.innerHTML = '';
     memoPhotos.forEach(function (p) {
       var tile = document.createElement('div');
@@ -3600,7 +3609,7 @@
   function uploadMemoPhotoFiles_(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length || !currentZubanData) return;
-    var statusEl = document.getElementById('memoPhotoUploadStatus');
+    var statusEl = memoFormEl_('memoPhotoUploadStatus');
     var newUrls = [];
     var chain = Promise.resolve();
     files.forEach(function (file, idx) {
@@ -3635,14 +3644,16 @@
     });
   }
 
-  document.getElementById('memoPhotoInput').addEventListener('change', function (e) {
+  var memoPhotoInputEl = memoFormEl_('memoPhotoInput');
+  var memoPhotoAddBtnEl = memoFormEl_('memoPhotoAddBtn');
+  memoPhotoInputEl.addEventListener('change', function (e) {
     uploadMemoPhotoFiles_(e.target.files);
     e.target.value = '';
   });
 
   // QMSポータルと同じ「＋」添付メニュー（このパソコンから／Googleドライブから）。
-  var memoPhotoMenuEl = document.getElementById('memoPhotoMenu');
-  document.getElementById('memoPhotoAddBtn').addEventListener('click', function () {
+  var memoPhotoMenuEl = memoFormEl_('memoPhotoMenu');
+  memoPhotoAddBtnEl.addEventListener('click', function () {
     var opening = memoPhotoMenuEl.classList.contains('hidden');
     memoPhotoMenuEl.classList.toggle('hidden', !opening);
     this.setAttribute('aria-expanded', opening ? 'true' : 'false');
@@ -3651,20 +3662,20 @@
     if (!memoPhotoMenuEl.classList.contains('hidden') &&
       !memoPhotoMenuEl.contains(e.target) && e.target.id !== 'memoPhotoAddBtn') {
       memoPhotoMenuEl.classList.add('hidden');
-      document.getElementById('memoPhotoAddBtn').setAttribute('aria-expanded', 'false');
+      memoPhotoAddBtnEl.setAttribute('aria-expanded', 'false');
     }
   });
-  document.getElementById('memoPhotoPickPcBtn').addEventListener('click', function () {
+  memoFormEl_('memoPhotoPickPcBtn').addEventListener('click', function () {
     memoPhotoMenuEl.classList.add('hidden');
-    document.getElementById('memoPhotoInput').click();
+    memoPhotoInputEl.click();
   });
-  document.getElementById('memoPhotoPickDriveBtn').addEventListener('click', function () {
+  memoFormEl_('memoPhotoPickDriveBtn').addEventListener('click', function () {
     memoPhotoMenuEl.classList.add('hidden');
     if (!currentZubanData) return;
     openDrivePicker_(uploadMemoPhotoFiles_);
   });
 
-  var memoPhotoDropZoneEl = document.getElementById('memoPhotoDropZone');
+  var memoPhotoDropZoneEl = memoFormEl_('memoPhotoDropZone');
   ['dragover', 'dragenter'].forEach(function (evt) {
     memoPhotoDropZoneEl.addEventListener(evt, function (e) { e.preventDefault(); memoPhotoDropZoneEl.classList.add('drag-over'); });
   });
@@ -3683,7 +3694,7 @@
   function handleMemoOcrPhotoSelected_(e) {
     var files = Array.prototype.slice.call(e.target.files || []);
     if (!files.length) return;
-    var memoOcrStatusEl = document.getElementById('memoOcrStatus');
+    var memoOcrStatusEl = memoFormEl_('memoOcrStatus');
     setLoadingText(memoOcrStatusEl, 'AIが文字起こししています…（数十秒かかることがあります）');
     Promise.all(files.map(function (file) {
       return resizeImageForOcr_(file).then(fileToBase64);
@@ -3696,7 +3707,7 @@
       .then(function (res) {
         clearLoadingText(memoOcrStatusEl);
         if (res.error) { memoOcrStatusEl.textContent = '文字起こしに失敗しました: ' + res.error; return; }
-        var memoEl = document.getElementById('toolMemoNew');
+        var memoEl = memoFormEl_('toolMemoNew');
         memoEl.value = memoEl.value ? memoEl.value + '\n\n' + res.text : res.text;
         memoOcrStatusEl.textContent = '文字起こしした内容を自由入力欄に入れました。内容を確認・修正してから記録してください。';
         e.target.value = '';
@@ -3706,26 +3717,26 @@
         memoOcrStatusEl.textContent = '文字起こしに失敗しました: ' + err.message;
       });
   }
-  document.getElementById('memoOcrCameraBtn').addEventListener('click', function () {
-    document.getElementById('memoOcrCameraInput').click();
+  memoFormEl_('memoOcrCameraBtn').addEventListener('click', function () {
+    memoFormEl_('memoOcrCameraInput').click();
   });
-  document.getElementById('memoOcrLibraryBtn').addEventListener('click', function () {
-    document.getElementById('memoOcrLibraryInput').click();
+  memoFormEl_('memoOcrLibraryBtn').addEventListener('click', function () {
+    memoFormEl_('memoOcrLibraryInput').click();
   });
-  document.getElementById('memoOcrCameraInput').addEventListener('change', handleMemoOcrPhotoSelected_);
-  document.getElementById('memoOcrLibraryInput').addEventListener('change', handleMemoOcrPhotoSelected_);
+  memoFormEl_('memoOcrCameraInput').addEventListener('change', handleMemoOcrPhotoSelected_);
+  memoFormEl_('memoOcrLibraryInput').addEventListener('change', handleMemoOcrPhotoSelected_);
 
-  document.getElementById('memoAddBtn').addEventListener('click', function () {
+  memoFormEl_('memoAddBtn').addEventListener('click', function () {
     if (!currentUser) { alert('記録にはGoogleログインが必要です'); return; }
-    var title = document.getElementById('toolMemoTitleNew').value.trim();
-    var content = document.getElementById('toolMemoNew').value.trim();
+    var title = memoFormEl_('toolMemoTitleNew').value.trim();
+    var content = memoFormEl_('toolMemoNew').value.trim();
     if (!content) { alert('内容を入力してください'); return; }
     var isEdit = !!editingMemoId;
     if (!isEdit && !selectedMachine) { alert('機械名を選ぶか、新しく追加してから記録してください'); return; }
     var photoUrl = memoPhotos.map(function (p) { return p.url; }).join('\n');
     var payload = isEdit
-      ? { action: 'updateToolMemo', postId: editingMemoId, title: title, content: content, photoUrl: photoUrl, shared: document.getElementById('memoShareCheck').checked, idToken: currentUser.idToken }
-      : { action: 'postToolMemo', zuban: currentZubanData.zuban, machineName: selectedMachine, idToken: currentUser.idToken, title: title, content: content, photoUrl: photoUrl, shared: document.getElementById('memoShareCheck').checked, asEmail: impersonateAsEmail || undefined };
+      ? { action: 'updateToolMemo', postId: editingMemoId, title: title, content: content, photoUrl: photoUrl, shared: memoFormEl_('memoShareCheck').checked, idToken: currentUser.idToken }
+      : { action: 'postToolMemo', zuban: currentZubanData.zuban, machineName: selectedMachine, idToken: currentUser.idToken, title: title, content: content, photoUrl: photoUrl, shared: memoFormEl_('memoShareCheck').checked, asEmail: impersonateAsEmail || undefined };
     fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
