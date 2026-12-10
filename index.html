@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<!-- Googleドライブから既存ファイルを選んで添付する機能（2026-12-10追加）に使うPicker APIの読み込み元。 -->
+<script src="https://apis.google.com/js/api.js" async defer></script>
 <style>
   :root {
     /* 2026-11-07、検査記録ポータル・勤怠管理ポータルと共通の「紙のポータル」配色に刷新。
@@ -324,15 +326,21 @@
   .photo-btn {
     display: flex; align-items: center; gap: 9px; border: 1px dashed var(--ink-soft); background: var(--surface-2);
     border-radius: 8px; padding: 14px 15px; font-size: 0.88rem; color: var(--ink-soft); font-weight: 700; cursor: pointer;
-    flex: 1; min-width: 0;
+    flex: 1 1 170px; min-width: 0;
   }
   .photo-btn.has-photo { color: var(--ok); border-color: var(--ok); border-style: solid; }
   /* 添付した写真・PDFを削除するボタン（2026-12-10追加）。それまでは撮り直し以外に外す手段が無かった。 */
-  .photo-btn-row { display: flex; gap: 8px; align-items: stretch; }
+  .photo-btn-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+  /* Googleドライブから既存ファイルを選ぶボタン（2026-12-10追加）。見た目は通常の写真ボタンと
+     揃えつつ、迷わないようアクセント色の枠にする。 */
+  .photo-btn-drive { color: var(--accent-ink); border-color: var(--accent); }
   .photo-remove-btn {
     flex: none; width: 48px; border: 1px solid var(--line); background: var(--surface); color: var(--alert-ink);
     border-radius: 8px; font-size: 1.1rem; font-weight: 700; cursor: pointer;
   }
+  /* ドラッグ＆ドロップでの添付（2026-12-10追加）。写真ボタンの並びの外枠にドラッグ中だけ色を付ける。 */
+  .photo-btn-row.drag-over .photo-btn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+  .photo-drop-hint { font-size: 0.74rem; color: var(--ink-soft); margin: -4px 0 0; }
   .photo-remove-btn:hover { background: var(--alert-soft); border-color: var(--alert); }
   .tip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 14px 15px; }
   .tip-card .tags { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
@@ -488,7 +496,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.19.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.20.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -746,10 +754,12 @@
               <input type="file" id="memoOcrCameraInput" accept="image/*" capture="environment" multiple class="hidden">
               <input type="file" id="memoOcrLibraryInput" accept="image/*" multiple class="hidden">
               <div class="status-note" id="memoOcrStatus"></div>
-              <div class="photo-btn-row">
+              <div class="photo-btn-row" id="memoPhotoDropZone">
                 <button type="button" class="photo-btn" id="memoPhotoBtn"><span id="memoPhotoIcon">📷</span><span id="memoPhotoLabel">写真・PDFを選ぶ</span></button>
+                <button type="button" class="photo-btn photo-btn-drive" id="memoPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
                 <button type="button" class="photo-remove-btn hidden" id="memoPhotoRemoveBtn" aria-label="写真を削除">✕</button>
               </div>
+              <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
               <input type="file" id="memoPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
               <label class="confirm-row">
                 <input type="checkbox" id="memoShareCheck">
@@ -848,10 +858,12 @@
         <div class="field">
           <label>写真・PDF</label>
           <div id="shukkaPhotoPreview"></div>
-          <div class="photo-btn-row">
+          <div class="photo-btn-row" id="shukkaPhotoDropZone">
             <button type="button" class="photo-btn" id="shukkaPhotoBtn"><span id="shukkaPhotoIcon">📷</span><span id="shukkaPhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-btn photo-btn-drive" id="shukkaPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
             <button type="button" class="photo-remove-btn hidden" id="shukkaPhotoRemoveBtn" aria-label="写真を削除">✕</button>
           </div>
+          <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
           <input type="file" id="shukkaPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <button type="button" class="btn btn-secondary qi-section-save" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
@@ -865,10 +877,12 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <div class="photo-btn-row">
+          <div class="photo-btn-row" id="shiagePhotoDropZone">
             <button type="button" class="photo-btn" id="shiagePhotoBtn"><span id="shiagePhotoIcon">📷</span><span id="shiagePhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-btn photo-btn-drive" id="shiagePhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
             <button type="button" class="photo-remove-btn hidden" id="shiagePhotoRemoveBtn" aria-label="写真を削除">✕</button>
           </div>
+          <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
           <input type="file" id="shiagePhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -917,10 +931,12 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <div class="photo-btn-row">
+          <div class="photo-btn-row" id="senjouPhotoDropZone">
             <button type="button" class="photo-btn" id="senjouPhotoBtn"><span id="senjouPhotoIcon">📷</span><span id="senjouPhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-btn photo-btn-drive" id="senjouPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
             <button type="button" class="photo-remove-btn hidden" id="senjouPhotoRemoveBtn" aria-label="写真を削除">✕</button>
           </div>
+          <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
           <input type="file" id="senjouPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -3241,16 +3257,96 @@
     });
   }
 
-  // 写真添付ボタンの共通配線（③メモ・⑤品質情報記録の両方で使う）。resetする関数を返す。
+  // ==== Googleドライブから既存ファイルを選んで添付（2026-12-10追加） ====
+  // drive.fileスコープ（Pickerで選んだファイルだけにアクセスできる、最小限の権限）でOAuthの
+  // アクセストークンを取得し、Picker APIでファイルを選ばせたあと、そのファイルの中身を
+  // ダウンロードして既存のuploadPhoto_（通常の写真アップロードと全く同じAPI）にそのまま流し込む。
+  // こうすることで「カメラ／アルバム／ドラッグ＆ドロップ／ドライブ」のどの経路でも、最終的に
+  // 同じ場所（図番フォルダの「写真」サブフォルダ）に同じ形式で保存される。
+  var DRIVE_PICKER_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  var DRIVE_PICKER_APP_ID = '800178947678'; // 共有GCPプロジェクト番号（GOOGLE_CLIENT_IDと同じプロジェクト）
+  var driveTokenClient_ = null;
+  var driveAccessToken_ = null;
+  var gapiPickerLoaded_ = false;
+
+  function ensureGapiPicker_(cb) {
+    if (gapiPickerLoaded_) { cb(); return; }
+    if (typeof gapi === 'undefined') { setTimeout(function () { ensureGapiPicker_(cb); }, 300); return; }
+    gapi.load('picker', function () { gapiPickerLoaded_ = true; cb(); });
+  }
+
+  function getDriveAccessToken_(cb) {
+    if (!GOOGLE_CLIENT_ID) { alert('Googleログインの設定が未完了のため、ドライブからの選択は使えません'); return; }
+    if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+      setTimeout(function () { getDriveAccessToken_(cb); }, 300); return;
+    }
+    if (!driveTokenClient_) {
+      driveTokenClient_ = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: DRIVE_PICKER_SCOPE,
+        callback: function (resp) {
+          if (resp.error) { alert('Googleドライブへのアクセス許可が得られませんでした'); return; }
+          driveAccessToken_ = resp.access_token;
+          cb(driveAccessToken_);
+        }
+      });
+    }
+    // 初回のみ同意画面を出す（2回目以降、既にトークンを取得済みならサイレントに更新される）。
+    driveTokenClient_.requestAccessToken({ prompt: driveAccessToken_ ? '' : 'consent' });
+  }
+
+  // 選んだファイルをFileオブジェクトの配列にして渡す（通常のinput[type=file]と同じ形で
+  // 後段の処理に渡せるようにするため）。
+  function openDrivePicker_(onFilesReady) {
+    ensureGapiPicker_(function () {
+      getDriveAccessToken_(function (token) {
+        var view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+          .setIncludeFolders(false)
+          .setSelectFolderEnabled(false)
+          .setMimeTypes('image/png,image/jpeg,image/gif,image/webp,application/pdf');
+        var picker = new google.picker.PickerBuilder()
+          .setOAuthToken(token)
+          .setAppId(DRIVE_PICKER_APP_ID)
+          .addView(view)
+          .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
+          .setCallback(function (data) {
+            if (data.action !== google.picker.Action.PICKED) return;
+            var docs = data.docs || [];
+            if (!docs.length) return;
+            var downloads = docs.map(function (doc) {
+              return fetch('https://www.googleapis.com/drive/v3/files/' + doc.id + '?alt=media', {
+                headers: { Authorization: 'Bearer ' + token }
+              }).then(function (r) {
+                if (!r.ok) throw new Error('ドライブからのダウンロードに失敗しました（' + doc.name + '）');
+                return r.blob();
+              }).then(function (blob) {
+                return new File([blob], doc.name || 'drive-file', { type: doc.mimeType || blob.type });
+              });
+            });
+            Promise.all(downloads).then(onFilesReady).catch(function (err) {
+              alert('Googleドライブからの取得に失敗しました: ' + err.message);
+            });
+          })
+          .build();
+        picker.setVisible(true);
+      });
+    });
+  }
+
+  // 写真添付ボタンの共通配線（③メモ・⑤品質情報記録で使う）。カメラ/アルバム選択・ドラッグ＆ドロップ・
+  // Googleドライブからの選択のいずれも、最終的に同じuploadFiles_()に集約する（2026-12-10、
+  // ドラッグ＆ドロップとドライブ添付を追加した際に共通化）。resetする関数を返す。
   function wirePhotoUpload(opts) {
     var btn = document.getElementById(opts.btnId);
     var input = document.getElementById(opts.inputId);
     var icon = document.getElementById(opts.iconId);
     var label = document.getElementById(opts.labelId);
     var removeBtn = opts.removeBtnId ? document.getElementById(opts.removeBtnId) : null;
-    btn.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function (e) {
-      var files = Array.prototype.slice.call(e.target.files || []);
+    var driveBtn = opts.driveBtnId ? document.getElementById(opts.driveBtnId) : null;
+    var dropZone = opts.dropZoneId ? document.getElementById(opts.dropZoneId) : btn;
+
+    function uploadFiles_(fileList) {
+      var files = Array.prototype.slice.call(fileList || []);
       if (!files.length || !currentZubanData) return;
       var urls = [];
       var chain = Promise.resolve();
@@ -3292,7 +3388,31 @@
         label.textContent = '写真・PDFを選ぶ';
         alert('写真のアップロードに失敗しました: ' + err.message);
       });
+    }
+
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function (e) { uploadFiles_(e.target.files); });
+
+    // ドラッグ＆ドロップ（2026-12-10追加）。ボタンの並び全体（dropZone）をドロップ先にする。
+    ['dragover', 'dragenter'].forEach(function (evt) {
+      dropZone.addEventListener(evt, function (e) { e.preventDefault(); dropZone.classList.add('drag-over'); });
     });
+    ['dragleave', 'dragend'].forEach(function (evt) {
+      dropZone.addEventListener(evt, function (e) { dropZone.classList.remove('drag-over'); });
+    });
+    dropZone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      uploadFiles_(e.dataTransfer && e.dataTransfer.files);
+    });
+
+    if (driveBtn) {
+      driveBtn.addEventListener('click', function () {
+        if (!currentZubanData) return;
+        openDrivePicker_(uploadFiles_);
+      });
+    }
+
     // 2026-12-10、不具合修正：以前はUIの見た目（アイコン・文字・has-photoクラス）だけを戻し、
     // 呼び出し元が持つpendingXxxPhotoUrl変数自体はクリアしていなかった。そのため一度写真を
     // 添付すると、次に別の投稿を新規作成する際も（今回は添付し直していないのに）前回の
@@ -3318,7 +3438,7 @@
 
   var resetMemoPhotoBtn = wirePhotoUpload({
     btnId: 'memoPhotoBtn', iconId: 'memoPhotoIcon', labelId: 'memoPhotoLabel', inputId: 'memoPhotoInput',
-    removeBtnId: 'memoPhotoRemoveBtn',
+    removeBtnId: 'memoPhotoRemoveBtn', driveBtnId: 'memoPhotoDriveBtn', dropZoneId: 'memoPhotoDropZone',
     onUploaded: function (url) { pendingMemoPhotoUrl = url; }
   });
 
@@ -3598,7 +3718,7 @@
   var pendingShukkaPhotoUrl = '';
   var resetShukkaPhotoBtn = wirePhotoUpload({
     btnId: 'shukkaPhotoBtn', iconId: 'shukkaPhotoIcon', labelId: 'shukkaPhotoLabel', inputId: 'shukkaPhotoInput',
-    removeBtnId: 'shukkaPhotoRemoveBtn',
+    removeBtnId: 'shukkaPhotoRemoveBtn', driveBtnId: 'shukkaPhotoDriveBtn', dropZoneId: 'shukkaPhotoDropZone',
     onUploaded: function (url) { pendingShukkaPhotoUrl = url; document.getElementById('shukkaPhotoPreview').innerHTML = buildPhotoHtml_(url); }
   });
   document.getElementById('specShukkaSaveBtn').addEventListener('click', function () {
@@ -3614,7 +3734,7 @@
 
   var resetShiagePhotoBtn = wirePhotoUpload({
     btnId: 'shiagePhotoBtn', iconId: 'shiagePhotoIcon', labelId: 'shiagePhotoLabel', inputId: 'shiagePhotoInput',
-    removeBtnId: 'shiagePhotoRemoveBtn',
+    removeBtnId: 'shiagePhotoRemoveBtn', driveBtnId: 'shiagePhotoDriveBtn', dropZoneId: 'shiagePhotoDropZone',
     onUploaded: function (url) { pendingShiagePhotoUrl = url; }
   });
 
@@ -3719,7 +3839,7 @@
 
   var resetSenjouPhotoBtn = wirePhotoUpload({
     btnId: 'senjouPhotoBtn', iconId: 'senjouPhotoIcon', labelId: 'senjouPhotoLabel', inputId: 'senjouPhotoInput',
-    removeBtnId: 'senjouPhotoRemoveBtn',
+    removeBtnId: 'senjouPhotoRemoveBtn', driveBtnId: 'senjouPhotoDriveBtn', dropZoneId: 'senjouPhotoDropZone',
     onUploaded: function (url) { pendingSenjouPhotoUrl = url; }
   });
 
