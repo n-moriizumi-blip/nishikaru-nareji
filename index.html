@@ -11,8 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-<!-- Googleドライブから既存ファイルを選んで添付する機能（2026-12-10追加）に使うPicker APIの読み込み元。 -->
-<script src="https://apis.google.com/js/api.js" async defer></script>
+<!-- Googleドライブから既存ファイルを選んで添付する機能（2026-12-10追加）に使うPicker APIの読み込み元。
+     hl=jaでPickerダイアログ自体の言語を日本語にする（PickerBuilder.setLocale('ja')と合わせて指定）。 -->
+<script src="https://apis.google.com/js/api.js?hl=ja" async defer></script>
 <style>
   :root {
     /* 2026-11-07、検査記録ポータル・勤怠管理ポータルと共通の「紙のポータル」配色に刷新。
@@ -496,7 +497,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.20.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.20.1</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -3300,13 +3301,17 @@
   function openDrivePicker_(onFilesReady) {
     ensureGapiPicker_(function () {
       getDriveAccessToken_(function (token) {
+        // setIncludeFolders(true)：フォルダの中へ入って探せるようにする（2026-12-10、
+        // ユーザー指摘で変更。falseのままだと「最近使ったファイル」の一覧しか出ずフォルダをたどれなかった）。
+        // setSelectFolderEnabledは引き続きfalseのまま＝フォルダ自体は選べず、あくまで中を見るためだけ。
         var view = new google.picker.DocsView(google.picker.ViewId.DOCS)
-          .setIncludeFolders(false)
+          .setIncludeFolders(true)
           .setSelectFolderEnabled(false)
           .setMimeTypes('image/png,image/jpeg,image/gif,image/webp,application/pdf');
         var picker = new google.picker.PickerBuilder()
           .setOAuthToken(token)
           .setAppId(DRIVE_PICKER_APP_ID)
+          .setLocale('ja') // 2026-12-10、ユーザー指摘で画面を日本語表示に
           .addView(view)
           .enableFeature(google.picker.Feature.MULTISELECT_ENABLED)
           .setCallback(function (data) {
