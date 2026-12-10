@@ -324,8 +324,16 @@
   .photo-btn {
     display: flex; align-items: center; gap: 9px; border: 1px dashed var(--ink-soft); background: var(--surface-2);
     border-radius: 8px; padding: 14px 15px; font-size: 0.88rem; color: var(--ink-soft); font-weight: 700; cursor: pointer;
+    flex: 1; min-width: 0;
   }
   .photo-btn.has-photo { color: var(--ok); border-color: var(--ok); border-style: solid; }
+  /* 添付した写真・PDFを削除するボタン（2026-12-10追加）。それまでは撮り直し以外に外す手段が無かった。 */
+  .photo-btn-row { display: flex; gap: 8px; align-items: stretch; }
+  .photo-remove-btn {
+    flex: none; width: 48px; border: 1px solid var(--line); background: var(--surface); color: var(--alert-ink);
+    border-radius: 8px; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  }
+  .photo-remove-btn:hover { background: var(--alert-soft); border-color: var(--alert); }
   .tip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 14px 15px; }
   .tip-card .tags { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
   .tip-card .tags .tip-title { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
@@ -480,7 +488,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.18.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.19.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -738,7 +746,10 @@
               <input type="file" id="memoOcrCameraInput" accept="image/*" capture="environment" multiple class="hidden">
               <input type="file" id="memoOcrLibraryInput" accept="image/*" multiple class="hidden">
               <div class="status-note" id="memoOcrStatus"></div>
-              <button type="button" class="photo-btn" id="memoPhotoBtn"><span id="memoPhotoIcon">📷</span><span id="memoPhotoLabel">写真・PDFを選ぶ</span></button>
+              <div class="photo-btn-row">
+                <button type="button" class="photo-btn" id="memoPhotoBtn"><span id="memoPhotoIcon">📷</span><span id="memoPhotoLabel">写真・PDFを選ぶ</span></button>
+                <button type="button" class="photo-remove-btn hidden" id="memoPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+              </div>
               <input type="file" id="memoPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
               <label class="confirm-row">
                 <input type="checkbox" id="memoShareCheck">
@@ -837,7 +848,10 @@
         <div class="field">
           <label>写真・PDF</label>
           <div id="shukkaPhotoPreview"></div>
-          <button type="button" class="photo-btn" id="shukkaPhotoBtn"><span id="shukkaPhotoIcon">📷</span><span id="shukkaPhotoLabel">写真・PDFを選ぶ</span></button>
+          <div class="photo-btn-row">
+            <button type="button" class="photo-btn" id="shukkaPhotoBtn"><span id="shukkaPhotoIcon">📷</span><span id="shukkaPhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-remove-btn hidden" id="shukkaPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          </div>
           <input type="file" id="shukkaPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <button type="button" class="btn btn-secondary qi-section-save" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
@@ -851,7 +865,10 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <button type="button" class="photo-btn" id="shiagePhotoBtn"><span id="shiagePhotoIcon">📷</span><span id="shiagePhotoLabel">写真・PDFを選ぶ</span></button>
+          <div class="photo-btn-row">
+            <button type="button" class="photo-btn" id="shiagePhotoBtn"><span id="shiagePhotoIcon">📷</span><span id="shiagePhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-remove-btn hidden" id="shiagePhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          </div>
           <input type="file" id="shiagePhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -900,7 +917,10 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <button type="button" class="photo-btn" id="senjouPhotoBtn"><span id="senjouPhotoIcon">📷</span><span id="senjouPhotoLabel">写真・PDFを選ぶ</span></button>
+          <div class="photo-btn-row">
+            <button type="button" class="photo-btn" id="senjouPhotoBtn"><span id="senjouPhotoIcon">📷</span><span id="senjouPhotoLabel">写真・PDFを選ぶ</span></button>
+            <button type="button" class="photo-remove-btn hidden" id="senjouPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          </div>
           <input type="file" id="senjouPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -3133,9 +3153,9 @@
       document.getElementById('memoPhotoIcon').textContent = '✅';
       document.getElementById('memoPhotoLabel').textContent = '添付しました';
       document.getElementById('memoPhotoBtn').classList.add('has-photo');
+      document.getElementById('memoPhotoRemoveBtn').classList.remove('hidden');
     } else {
       resetMemoPhotoBtn();
-      pendingMemoPhotoUrl = '';
     }
     document.getElementById('memoAddBtn').textContent = 'この内容で更新する';
     document.getElementById('memoEditCancelBtn').classList.remove('hidden');
@@ -3227,6 +3247,7 @@
     var input = document.getElementById(opts.inputId);
     var icon = document.getElementById(opts.iconId);
     var label = document.getElementById(opts.labelId);
+    var removeBtn = opts.removeBtnId ? document.getElementById(opts.removeBtnId) : null;
     btn.addEventListener('click', function () { input.click(); });
     input.addEventListener('change', function (e) {
       var files = Array.prototype.slice.call(e.target.files || []);
@@ -3264,6 +3285,7 @@
         icon.textContent = '✅';
         label.textContent = urls.length > 1 ? urls.length + '枚 添付しました' : '添付しました';
         btn.classList.add('has-photo');
+        if (removeBtn) removeBtn.classList.remove('hidden');
         opts.onUploaded(urls.join('\n'));
       }).catch(function (err) {
         clearLoadingText(label);
@@ -3271,16 +3293,32 @@
         alert('写真のアップロードに失敗しました: ' + err.message);
       });
     });
-    return function reset() {
+    // 2026-12-10、不具合修正：以前はUIの見た目（アイコン・文字・has-photoクラス）だけを戻し、
+    // 呼び出し元が持つpendingXxxPhotoUrl変数自体はクリアしていなかった。そのため一度写真を
+    // 添付すると、次に別の投稿を新規作成する際も（今回は添付し直していないのに）前回の
+    // 写真URLがそのまま使い回され、同じ図番内の他の投稿すべてに同じ写真が付いてしまう不具合が
+    // あった（実データで複数投稿が同一URLを共有していたことを確認）。resetはUIを戻すのと同時に
+    // 必ずopts.onUploaded('')を呼び、呼び出し元の変数も空に戻す。
+    function reset() {
       icon.textContent = '📷';
       label.textContent = '写真・PDFを選ぶ';
       btn.classList.remove('has-photo');
       input.value = '';
-    };
+      if (removeBtn) removeBtn.classList.add('hidden');
+      opts.onUploaded('');
+    }
+    if (removeBtn) {
+      removeBtn.addEventListener('click', function () {
+        if (!confirm('添付した写真・PDFを削除しますか？')) return;
+        reset();
+      });
+    }
+    return reset;
   }
 
   var resetMemoPhotoBtn = wirePhotoUpload({
     btnId: 'memoPhotoBtn', iconId: 'memoPhotoIcon', labelId: 'memoPhotoLabel', inputId: 'memoPhotoInput',
+    removeBtnId: 'memoPhotoRemoveBtn',
     onUploaded: function (url) { pendingMemoPhotoUrl = url; }
   });
 
@@ -3435,6 +3473,7 @@
         document.getElementById('shukkaPhotoIcon').textContent = '✅';
         document.getElementById('shukkaPhotoLabel').textContent = '添付しました';
         document.getElementById('shukkaPhotoBtn').classList.add('has-photo');
+        document.getElementById('shukkaPhotoRemoveBtn').classList.remove('hidden');
       } else {
         resetShukkaPhotoBtn();
       }
@@ -3559,7 +3598,8 @@
   var pendingShukkaPhotoUrl = '';
   var resetShukkaPhotoBtn = wirePhotoUpload({
     btnId: 'shukkaPhotoBtn', iconId: 'shukkaPhotoIcon', labelId: 'shukkaPhotoLabel', inputId: 'shukkaPhotoInput',
-    onUploaded: function (url) { pendingShukkaPhotoUrl = url; }
+    removeBtnId: 'shukkaPhotoRemoveBtn',
+    onUploaded: function (url) { pendingShukkaPhotoUrl = url; document.getElementById('shukkaPhotoPreview').innerHTML = buildPhotoHtml_(url); }
   });
   document.getElementById('specShukkaSaveBtn').addEventListener('click', function () {
     saveShippingSpecFields({
@@ -3574,6 +3614,7 @@
 
   var resetShiagePhotoBtn = wirePhotoUpload({
     btnId: 'shiagePhotoBtn', iconId: 'shiagePhotoIcon', labelId: 'shiagePhotoLabel', inputId: 'shiagePhotoInput',
+    removeBtnId: 'shiagePhotoRemoveBtn',
     onUploaded: function (url) { pendingShiagePhotoUrl = url; }
   });
 
@@ -3587,6 +3628,7 @@
       document.getElementById('shiagePhotoIcon').textContent = '✅';
       document.getElementById('shiagePhotoLabel').textContent = '添付しました';
       document.getElementById('shiagePhotoBtn').classList.add('has-photo');
+      document.getElementById('shiagePhotoRemoveBtn').classList.remove('hidden');
     } else {
       resetShiagePhotoBtn();
     }
@@ -3677,6 +3719,7 @@
 
   var resetSenjouPhotoBtn = wirePhotoUpload({
     btnId: 'senjouPhotoBtn', iconId: 'senjouPhotoIcon', labelId: 'senjouPhotoLabel', inputId: 'senjouPhotoInput',
+    removeBtnId: 'senjouPhotoRemoveBtn',
     onUploaded: function (url) { pendingSenjouPhotoUrl = url; }
   });
 
@@ -3695,6 +3738,7 @@
       document.getElementById('senjouPhotoIcon').textContent = '✅';
       document.getElementById('senjouPhotoLabel').textContent = '添付しました';
       document.getElementById('senjouPhotoBtn').classList.add('has-photo');
+      document.getElementById('senjouPhotoRemoveBtn').classList.remove('hidden');
     } else {
       resetSenjouPhotoBtn();
     }
