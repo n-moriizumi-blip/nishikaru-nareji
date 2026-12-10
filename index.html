@@ -391,9 +391,45 @@
   .memo-zone { flex: 1 1 auto; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
   .memo-edit-wrap { flex: 1 1 auto; min-height: 90px; display: flex; flex-direction: column; gap: 10px; }
   .memo-edit-wrap .memo-zone { flex: 1 1 auto; min-height: 40px; }
-  .memo-new-form { flex: none; display: flex; flex-direction: column; gap: 9px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 13px; }
-  .memo-new-form textarea { min-height: 150px; font-size: 0.9rem; }
-  .memo-new-form input[type="text"] { font-family: inherit; font-size: 0.9rem; padding: 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+  /* ツール配置メモのインライン編集（2026-12-11、ユーザー要望でアコーディオン方式に刷新）。
+     「編集」を押すとその記録の枠がそのままこのカードに置き換わる（別パネルは開かない）。 */
+  .btn-add-memo {
+    flex: none; width: 100%; border: 1px solid var(--accent); background: var(--accent);
+    color: #fff; font-weight: 900; font-size: 0.92rem; padding: 12px; border-radius: 9px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .memo-compose-form {
+    flex: none; display: flex; flex-direction: column; gap: 9px; background: var(--accent-soft);
+    border: 2px solid var(--accent); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow-sm);
+  }
+  .memo-compose-form textarea { min-height: 150px; font-size: 0.9rem; }
+  .memo-compose-form input[type="text"] { font-family: inherit; font-size: 0.9rem; padding: 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .memo-compose-head { font-weight: 900; color: var(--accent-ink); font-size: 0.86rem; }
+  /* 写真・PDFの個別サムネイル表示＋QMSポータル式の「＋」添付メニュー（2026-12-11）。 */
+  .memo-photo-zone { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .memo-photo-zone.drag-over { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 8px; }
+  .memo-photo-thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .memo-photo-thumb { position: relative; width: 76px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+  .memo-photo-thumb img, .memo-photo-thumb .pic { display: block; width: 100%; height: 56px; object-fit: cover; }
+  .memo-photo-thumb .pic { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; }
+  .memo-photo-thumb .pic.pdf { background: #B23A1E; color: #fff; }
+  .memo-photo-thumb .x {
+    position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%;
+    background: rgba(0,0,0,.6); color: #fff; font-size: 11px; cursor: pointer; line-height: 20px; text-align: center; padding: 0;
+  }
+  .memo-photo-add-wrap { position: relative; }
+  .memo-photo-add {
+    width: 76px; height: 76px; border: 1.5px dashed var(--accent); border-radius: 6px; background: transparent;
+    color: var(--accent-ink); font-size: 11px; font-weight: 700; cursor: pointer; display: grid; place-items: center; gap: 2px;
+  }
+  .memo-photo-add b { font-size: 20px; line-height: 1; }
+  .memo-photo-menu {
+    position: absolute; top: 100%; left: 0; margin-top: 6px; z-index: 50; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-md); display: grid; min-width: 210px; padding: 4px;
+  }
+  .memo-photo-menu button { border: 0; background: none; font: inherit; font-size: 13px; text-align: left; padding: 9px 10px; border-radius: 5px; cursor: pointer; color: var(--ink); }
+  .memo-photo-menu button:hover { background: var(--surface-2); }
+  .memo-photo-menu small { display: block; color: var(--ink-soft); font-size: 10.5px; font-weight: 400; }
   .tool-view-grid, .tool-edit-grid {
     flex: 0 0 auto; max-width: 100%; overflow-y: visible; overflow-x: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 1px; align-content: start;
@@ -497,7 +533,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.21.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.22.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -744,8 +780,15 @@
         </div>
         <div id="toolTabMemoEdit">
           <div class="memo-edit-wrap">
+            <button type="button" class="btn-add-memo" id="memoAddNewToggleBtn">＋ 新しい記録を追加</button>
             <div class="memo-zone" id="memoEditList"></div>
-            <div class="memo-new-form">
+            <!-- アコーディオン方式の編集フォーム（2026-12-11）。「編集」を押すとその記録の枠が
+                 このカードに置き換わる。1つしか無いこのDOMノードをrenderMemoEditList()が
+                 appendChild/insertBeforeで移動させる（innerHTMLでの再生成はしない）。OCRボタン等の
+                 固定IDの要素は読み込み時に一度だけaddEventListenerしているため、ノードを
+                 破棄・再生成すると機能しなくなる点に注意。 -->
+            <div class="memo-compose-form" id="memoComposeForm">
+              <div class="memo-compose-head" id="memoComposeHead">📝 新しい記録を追加</div>
               <input type="text" id="toolMemoTitleNew" placeholder="タイトル（任意）">
               <textarea id="toolMemoNew" placeholder="新しく記録する内容（日付は自動で付きます）"></textarea>
               <div style="display:flex; gap:8px;">
@@ -755,12 +798,20 @@
               <input type="file" id="memoOcrCameraInput" accept="image/*" capture="environment" multiple class="hidden">
               <input type="file" id="memoOcrLibraryInput" accept="image/*" multiple class="hidden">
               <div class="status-note" id="memoOcrStatus"></div>
-              <div class="photo-btn-row" id="memoPhotoDropZone">
-                <button type="button" class="photo-btn" id="memoPhotoBtn"><span id="memoPhotoIcon">📷</span><span id="memoPhotoLabel">写真・PDFを選ぶ</span></button>
-                <button type="button" class="photo-btn photo-btn-drive" id="memoPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
-                <button type="button" class="photo-remove-btn hidden" id="memoPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+              <div class="memo-photo-zone" id="memoPhotoDropZone">
+                <div class="memo-photo-thumbs" id="memoPhotoThumbs"></div>
+                <div class="memo-photo-add-wrap">
+                  <button type="button" class="memo-photo-add" id="memoPhotoAddBtn" aria-haspopup="true" aria-expanded="false">
+                    <b>＋</b><span>添付</span>
+                  </button>
+                  <div class="memo-photo-menu hidden" id="memoPhotoMenu">
+                    <button type="button" id="memoPhotoPickPcBtn">このパソコンから<small>写真・PDF（何個でも）</small></button>
+                    <button type="button" id="memoPhotoPickDriveBtn">Googleドライブから<small>ドライブのファイルを選ぶ</small></button>
+                  </div>
+                </div>
               </div>
               <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
+              <div class="status-note" id="memoPhotoUploadStatus"></div>
               <input type="file" id="memoPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
               <label class="confirm-row">
                 <input type="checkbox" id="memoShareCheck">
@@ -2152,7 +2203,10 @@
   // ==== ③ ツール配置 ====
   var toolEditMode = false;
   var toolPositionsState = { front: [], back: [], cycle: [] };
-  var pendingMemoPhotoUrl = '';
+  // ツール配置メモの写真・PDF添付は、個別サムネイル表示＋削除に対応するため単一の文字列
+  // （旧pendingMemoPhotoUrl）ではなく配列で持つ（2026-12-11、アコーディオン方式への刷新と同時に変更）。
+  var memoPhotos = [];
+  var memoPhotoIdSeq = 1;
   var COL_LABELS = { front: '正面チャック径', back: '背面チャック径', cycle: 'サイクルタイム' };
 
   // ツール配置メモ／ツールレイアウトのタブ切替（2026-10-25追加、2026-11-09に画面内タブから
@@ -2673,9 +2727,20 @@
     renderEditColumn('back');
     renderEditColumn('cycle');
 
-    renderMemoEditList();
+    // ④紙の取込確認からの遷移時は、メモの内容も読み取り済みで確認が必要なため、
+    // アコーディオンの編集フォームを「新規追加」として開いた状態にする（2026-12-11）。
+    editingMemoId = null;
+    if (ocrData) {
+      addingNewMemo = true;
+      document.getElementById('memoComposeHead').textContent = '📝 紙の取込確認：内容を確認してください';
+    } else {
+      addingNewMemo = false;
+    }
+    resetMemoPhotos_();
     document.getElementById('memoShareCheck').checked = false;
-    resetMemoPhotoBtn();
+    document.getElementById('memoEditCancelBtn').classList.add('hidden');
+    document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
+    renderMemoEditList();
   }
 
   document.getElementById('ocrReviewCheck').addEventListener('change', function () {
@@ -3146,49 +3211,83 @@
       });
   });
 
+  // アコーディオン方式（2026-12-11）：#memoComposeFormは唯一のノードで、renderMemoEditList()が
+  // 呼ばれるたびにいったんDOMから外し（innerHTML=''で一緒に消えないようにするため）、
+  // addingNewMemoなら一覧の先頭に、editingMemoIdがあればその記録の位置に差し込む。
+  // どちらでもなければ外したままにする（破棄ではなく単に非表示、OCRボタン等の固定IDの
+  // addEventListenerは生き続ける）。
   function renderMemoEditList() {
     var wrap = document.getElementById('memoEditList');
+    var composeForm = document.getElementById('memoComposeForm');
+    composeForm.remove();
     wrap.innerHTML = '';
     var memos = (currentZubanData.toolMemo || [])
       .filter(function (m) { return String(m['機械名'] || '') === (selectedMachine || ''); })
       .slice().sort(function (a, b) { return new Date(a['タイムスタンプ']) - new Date(b['タイムスタンプ']); });
-    if (memos.length === 0) { wrap.innerHTML = '<p class="status-note">まだ記録がありません</p>'; return; }
-    memos.forEach(function (m) {
-      wrap.appendChild(buildTipCard(m, { editable: true, onEdit: startEditMemo, onDelete: deleteMemo }));
-    });
+
+    if (addingNewMemo) wrap.appendChild(composeForm);
+
+    if (memos.length === 0) {
+      if (!addingNewMemo) wrap.insertAdjacentHTML('beforeend', '<p class="status-note">まだ記録がありません</p>');
+    } else {
+      memos.forEach(function (m) {
+        if (editingMemoId && m['投稿ID'] === editingMemoId) {
+          wrap.appendChild(composeForm);
+        } else {
+          wrap.appendChild(buildTipCard(m, { editable: true, onEdit: startEditMemo, onDelete: deleteMemo }));
+        }
+      });
+    }
+    document.getElementById('memoAddNewToggleBtn').classList.toggle('hidden', addingNewMemo);
   }
 
   var editingMemoId = null;
+  var addingNewMemo = false;
 
   function startEditMemo(m) {
     editingMemoId = m['投稿ID'];
+    addingNewMemo = false;
     document.getElementById('toolMemoTitleNew').value = m['タイトル'] || '';
     document.getElementById('toolMemoNew').value = m['内容'] || '';
     document.getElementById('memoShareCheck').checked = m['共有フラグ'] === true;
-    pendingMemoPhotoUrl = m['写真URL'] || '';
-    if (pendingMemoPhotoUrl) {
-      document.getElementById('memoPhotoIcon').textContent = '✅';
-      document.getElementById('memoPhotoLabel').textContent = '添付しました';
-      document.getElementById('memoPhotoBtn').classList.add('has-photo');
-      document.getElementById('memoPhotoRemoveBtn').classList.remove('hidden');
-    } else {
-      resetMemoPhotoBtn();
-    }
+    setMemoPhotosFromField_(m['写真URL'] || '');
+    document.getElementById('memoComposeHead').textContent =
+      '✏️ 編集中：' + formatDate(m['タイムスタンプ']) + '　' + (m['タイトル'] || '（無題）');
     document.getElementById('memoAddBtn').textContent = 'この内容で更新する';
     document.getElementById('memoEditCancelBtn').classList.remove('hidden');
+    renderMemoEditList();
+  }
+
+  function startNewMemo() {
+    if (!selectedMachine) { alert('機械名を選ぶか、新しく追加してから記録してください'); return; }
+    editingMemoId = null;
+    addingNewMemo = true;
+    document.getElementById('toolMemoTitleNew').value = '';
+    document.getElementById('toolMemoNew').value = '';
+    document.getElementById('memoShareCheck').checked = false;
+    resetMemoPhotos_();
+    document.getElementById('memoComposeHead').textContent = '📝 新しい記録を追加';
+    document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
+    document.getElementById('memoEditCancelBtn').classList.remove('hidden');
+    renderMemoEditList();
   }
 
   function cancelEditMemo() {
     editingMemoId = null;
+    addingNewMemo = false;
     document.getElementById('toolMemoTitleNew').value = '';
     document.getElementById('toolMemoNew').value = '';
     document.getElementById('memoShareCheck').checked = false;
-    resetMemoPhotoBtn();
+    resetMemoPhotos_();
     document.getElementById('memoAddBtn').textContent = 'この内容を記録する';
     document.getElementById('memoEditCancelBtn').classList.add('hidden');
+    renderMemoEditList();
   }
 
   document.getElementById('memoEditCancelBtn').addEventListener('click', cancelEditMemo);
+  document.getElementById('memoAddNewToggleBtn').addEventListener('click', function () {
+    if (addingNewMemo) cancelEditMemo(); else startNewMemo();
+  });
 
   function deleteMemo(m) {
     if (!confirm('この記録を削除しますか？')) return;
@@ -3454,10 +3553,128 @@
     return reset;
   }
 
-  var resetMemoPhotoBtn = wirePhotoUpload({
-    btnId: 'memoPhotoBtn', iconId: 'memoPhotoIcon', labelId: 'memoPhotoLabel', inputId: 'memoPhotoInput',
-    removeBtnId: 'memoPhotoRemoveBtn', driveBtnId: 'memoPhotoDriveBtn', dropZoneId: 'memoPhotoDropZone',
-    onUploaded: function (url) { pendingMemoPhotoUrl = url; }
+  // ③ツール配置メモの写真・PDF添付（2026-12-11、アコーディオン方式への刷新と同時に作り直した）。
+  // ⑤仕上専用・洗浄専用・出荷が使う単一状態のwirePhotoUpload（旧方式）とは別に、個別サムネイル
+  // 表示・削除・QMSポータル式の「＋」添付メニューに対応した専用の仕組みをここに実装する。
+  function memoPhotoIsPdf_(url) { return /\.pdf($|\?)/i.test(String(url || '')); }
+
+  function renderMemoPhotoThumbs_() {
+    var wrap = document.getElementById('memoPhotoThumbs');
+    wrap.innerHTML = '';
+    memoPhotos.forEach(function (p) {
+      var tile = document.createElement('div');
+      tile.className = 'memo-photo-thumb';
+      var isPdf = memoPhotoIsPdf_(p.url);
+      tile.innerHTML =
+        '<a href="' + escapeAttr(p.url) + '" target="_blank" rel="noopener">' +
+        (isPdf ? '<div class="pic pdf">PDF</div>' : '<img src="' + escapeAttr(toPreviewUrl(p.url)) + '" alt="">') +
+        '</a>' +
+        '<button type="button" class="x" aria-label="削除">✕</button>';
+      tile.querySelector('.x').addEventListener('click', function () { removeMemoPhoto_(p.id); });
+      wrap.appendChild(tile);
+    });
+  }
+
+  function removeMemoPhoto_(id) {
+    if (!confirm('添付した写真・PDFを削除しますか？')) return;
+    memoPhotos = memoPhotos.filter(function (p) { return p.id !== id; });
+    renderMemoPhotoThumbs_();
+  }
+
+  function addMemoPhotoUrls_(urls) {
+    (urls || []).forEach(function (url) { memoPhotos.push({ id: memoPhotoIdSeq++, url: url }); });
+    renderMemoPhotoThumbs_();
+  }
+
+  function setMemoPhotosFromField_(field) {
+    memoPhotos = String(field || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
+      .map(function (url) { return { id: memoPhotoIdSeq++, url: url }; });
+    renderMemoPhotoThumbs_();
+  }
+
+  function resetMemoPhotos_() {
+    memoPhotos = [];
+    renderMemoPhotoThumbs_();
+  }
+
+  function uploadMemoPhotoFiles_(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length || !currentZubanData) return;
+    var statusEl = document.getElementById('memoPhotoUploadStatus');
+    var newUrls = [];
+    var chain = Promise.resolve();
+    files.forEach(function (file, idx) {
+      chain = chain.then(function () {
+        setLoadingText(statusEl, files.length > 1
+          ? 'アップロード中…（' + (idx + 1) + '/' + files.length + '）' : 'アップロード中…');
+        return resizeImageForUpload_(file).then(function (uploadBlob) {
+          return fileToBase64(uploadBlob).then(function (base64) {
+            var ext = uploadBlob.type === 'application/pdf' ? '.pdf' : '.jpg';
+            var filename = (file.name || 'photo').replace(/\.[^.]+$/, '') + ext;
+            return fetch(GAS_API_URL, {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'uploadPhoto', zuban: currentZubanData.zuban,
+                filename: filename, mimeType: uploadBlob.type || 'image/jpeg', dataBase64: base64
+              })
+            });
+          });
+        }).then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res.error) throw new Error(res.error);
+            newUrls.push(res.url);
+          });
+      });
+    });
+    chain.then(function () {
+      clearLoadingText(statusEl);
+      addMemoPhotoUrls_(newUrls);
+    }).catch(function (err) {
+      clearLoadingText(statusEl);
+      statusEl.textContent = 'アップロードに失敗しました: ' + err.message;
+    });
+  }
+
+  document.getElementById('memoPhotoInput').addEventListener('change', function (e) {
+    uploadMemoPhotoFiles_(e.target.files);
+    e.target.value = '';
+  });
+
+  // QMSポータルと同じ「＋」添付メニュー（このパソコンから／Googleドライブから）。
+  var memoPhotoMenuEl = document.getElementById('memoPhotoMenu');
+  document.getElementById('memoPhotoAddBtn').addEventListener('click', function () {
+    var opening = memoPhotoMenuEl.classList.contains('hidden');
+    memoPhotoMenuEl.classList.toggle('hidden', !opening);
+    this.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  });
+  document.addEventListener('click', function (e) {
+    if (!memoPhotoMenuEl.classList.contains('hidden') &&
+      !memoPhotoMenuEl.contains(e.target) && e.target.id !== 'memoPhotoAddBtn') {
+      memoPhotoMenuEl.classList.add('hidden');
+      document.getElementById('memoPhotoAddBtn').setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.getElementById('memoPhotoPickPcBtn').addEventListener('click', function () {
+    memoPhotoMenuEl.classList.add('hidden');
+    document.getElementById('memoPhotoInput').click();
+  });
+  document.getElementById('memoPhotoPickDriveBtn').addEventListener('click', function () {
+    memoPhotoMenuEl.classList.add('hidden');
+    if (!currentZubanData) return;
+    openDrivePicker_(uploadMemoPhotoFiles_);
+  });
+
+  var memoPhotoDropZoneEl = document.getElementById('memoPhotoDropZone');
+  ['dragover', 'dragenter'].forEach(function (evt) {
+    memoPhotoDropZoneEl.addEventListener(evt, function (e) { e.preventDefault(); memoPhotoDropZoneEl.classList.add('drag-over'); });
+  });
+  ['dragleave', 'dragend'].forEach(function (evt) {
+    memoPhotoDropZoneEl.addEventListener(evt, function () { memoPhotoDropZoneEl.classList.remove('drag-over'); });
+  });
+  memoPhotoDropZoneEl.addEventListener('drop', function (e) {
+    e.preventDefault();
+    memoPhotoDropZoneEl.classList.remove('drag-over');
+    uploadMemoPhotoFiles_(e.dataTransfer && e.dataTransfer.files);
   });
 
   // ツール配置メモの自由入力欄に、手書きメモの写真をAIでそのまま文字起こしして流し込む
@@ -3505,19 +3722,15 @@
     if (!content) { alert('内容を入力してください'); return; }
     var isEdit = !!editingMemoId;
     if (!isEdit && !selectedMachine) { alert('機械名を選ぶか、新しく追加してから記録してください'); return; }
+    var photoUrl = memoPhotos.map(function (p) { return p.url; }).join('\n');
     var payload = isEdit
-      ? { action: 'updateToolMemo', postId: editingMemoId, title: title, content: content, photoUrl: pendingMemoPhotoUrl, shared: document.getElementById('memoShareCheck').checked, idToken: currentUser.idToken }
-      : { action: 'postToolMemo', zuban: currentZubanData.zuban, machineName: selectedMachine, idToken: currentUser.idToken, title: title, content: content, photoUrl: pendingMemoPhotoUrl, shared: document.getElementById('memoShareCheck').checked, asEmail: impersonateAsEmail || undefined };
+      ? { action: 'updateToolMemo', postId: editingMemoId, title: title, content: content, photoUrl: photoUrl, shared: document.getElementById('memoShareCheck').checked, idToken: currentUser.idToken }
+      : { action: 'postToolMemo', zuban: currentZubanData.zuban, machineName: selectedMachine, idToken: currentUser.idToken, title: title, content: content, photoUrl: photoUrl, shared: document.getElementById('memoShareCheck').checked, asEmail: impersonateAsEmail || undefined };
     fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify(payload) })
       .then(function (r) { return r.json(); })
       .then(function (res) {
         if (res.error) { alert((isEdit ? '更新' : '記録') + 'に失敗しました: ' + res.error); return Promise.reject(); }
-        if (isEdit) cancelEditMemo(); else {
-          document.getElementById('toolMemoTitleNew').value = '';
-          document.getElementById('toolMemoNew').value = '';
-          document.getElementById('memoShareCheck').checked = false;
-          resetMemoPhotoBtn();
-        }
+        cancelEditMemo();
         return refreshZubanData();
       })
       .then(function () { renderMemoEditList(); })
