@@ -324,25 +324,7 @@
     border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   }
   .field input[type="time"] { color-scheme: light; }
-  .photo-btn {
-    display: flex; align-items: center; gap: 9px; border: 1px dashed var(--ink-soft); background: var(--surface-2);
-    border-radius: 8px; padding: 14px 15px; font-size: 0.88rem; color: var(--ink-soft); font-weight: 700; cursor: pointer;
-    flex: 1 1 170px; min-width: 0;
-  }
-  .photo-btn.has-photo { color: var(--ok); border-color: var(--ok); border-style: solid; }
-  /* 添付した写真・PDFを削除するボタン（2026-12-10追加）。それまでは撮り直し以外に外す手段が無かった。 */
-  .photo-btn-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
-  /* Googleドライブから既存ファイルを選ぶボタン（2026-12-10追加）。見た目は通常の写真ボタンと
-     揃えつつ、迷わないようアクセント色の枠にする。 */
-  .photo-btn-drive { color: var(--accent-ink); border-color: var(--accent); }
-  .photo-remove-btn {
-    flex: none; width: 48px; border: 1px solid var(--line); background: var(--surface); color: var(--alert-ink);
-    border-radius: 8px; font-size: 1.1rem; font-weight: 700; cursor: pointer;
-  }
-  /* ドラッグ＆ドロップでの添付（2026-12-10追加）。写真ボタンの並びの外枠にドラッグ中だけ色を付ける。 */
-  .photo-btn-row.drag-over .photo-btn { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
   .photo-drop-hint { font-size: 0.74rem; color: var(--ink-soft); margin: -4px 0 0; }
-  .photo-remove-btn:hover { background: var(--alert-soft); border-color: var(--alert); }
   .tip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 14px 15px; }
   .tip-card .tags { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
   .tip-card .tags .tip-title { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
@@ -383,6 +365,10 @@
   .tools-header .zuban-inline { font-family: var(--font-mono); font-weight: 700; color: var(--accent); font-size: 1rem; }
   .tool-view-wrap, #toolEditWrap { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 12px; }
   #toolTabMemoView, #toolTabLayoutView, #toolTabMemoEdit, #toolTabLayoutEdit { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 12px; }
+  /* ③画面自体は3列のツールレイアウト表のために横幅を無制限にしている（.screen[data-screen="tools"]）が、
+     メモタブは1列のフォーム・一覧のため、その幅のまま広げると入力欄やボタンが間延びする
+     （2026-12-11、ユーザー指摘を受けて対応）。レイアウトタブは従来通り無制限のまま。 */
+  #toolTabMemoView, #toolTabMemoEdit { max-width: 760px; width: 100%; margin: 0 auto; }
   #toolEditWrap { position: relative; }
   /* 機械名が未選択の間、編集入力を触れなくして注意を表示する（2026-09-07追加）。 */
   .machine-required-overlay {
@@ -407,6 +393,11 @@
   .memo-compose-form textarea { min-height: 150px; font-size: 0.9rem; }
   .memo-compose-form input[type="text"] { font-family: inherit; font-size: 0.9rem; padding: 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
   .memo-compose-head { font-weight: 900; color: var(--accent-ink); font-size: 0.86rem; }
+  /* 保存・キャンセルを右寄せの小さいボタンに（2026-12-11、幅いっぱいの帯2段をやめた）。
+     .memo-compose-form自体が縦のflex列のため、このactions行に入れた.btnは幅を自動的に
+     伸ばさなくなる（横方向のflex行では既定でcontent幅になるため）。 */
+  .memo-compose-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 5px; border-top: 1px solid var(--line); }
+  .memo-compose-actions .btn { flex: none; width: auto; min-height: 0; padding: 12px 22px; }
   /* 写真・PDFの個別サムネイル表示＋QMSポータル式の「＋」添付メニュー（2026-12-11）。 */
   .memo-photo-zone { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
   .memo-photo-zone.drag-over { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 8px; }
@@ -535,7 +526,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.22.1</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.23.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -819,8 +810,10 @@
                 <input type="checkbox" id="memoShareCheck">
                 <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
               </label>
-              <button type="button" class="btn btn-secondary" id="memoAddBtn">この内容を記録する</button>
-              <button type="button" class="btn btn-ghost hidden" id="memoEditCancelBtn">編集をキャンセル</button>
+              <div class="memo-compose-actions">
+                <button type="button" class="btn btn-ghost hidden" id="memoEditCancelBtn">編集をキャンセル</button>
+                <button type="button" class="btn btn-secondary" id="memoAddBtn">この内容を記録する</button>
+              </div>
             </div>
           </div>
         </div>
@@ -911,13 +904,20 @@
         </div>
         <div class="field">
           <label>写真・PDF</label>
-          <div id="shukkaPhotoPreview"></div>
-          <div class="photo-btn-row" id="shukkaPhotoDropZone">
-            <button type="button" class="photo-btn" id="shukkaPhotoBtn"><span id="shukkaPhotoIcon">📷</span><span id="shukkaPhotoLabel">写真・PDFを選ぶ</span></button>
-            <button type="button" class="photo-btn photo-btn-drive" id="shukkaPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
-            <button type="button" class="photo-remove-btn hidden" id="shukkaPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          <div class="memo-photo-zone" id="shukkaPhotoDropZone">
+            <div class="memo-photo-thumbs" id="shukkaPhotoThumbs"></div>
+            <div class="memo-photo-add-wrap">
+              <button type="button" class="memo-photo-add" id="shukkaPhotoAddBtn" aria-haspopup="true" aria-expanded="false">
+                <b>＋</b><span>添付</span>
+              </button>
+              <div class="memo-photo-menu hidden" id="shukkaPhotoMenu">
+                <button type="button" id="shukkaPhotoPickPcBtn">このパソコンから<small>写真・PDF（何個でも）</small></button>
+                <button type="button" id="shukkaPhotoPickDriveBtn">Googleドライブから<small>ドライブのファイルを選ぶ</small></button>
+              </div>
+            </div>
           </div>
           <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
+          <div class="status-note" id="shukkaPhotoUploadStatus"></div>
           <input type="file" id="shukkaPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <button type="button" class="btn btn-secondary qi-section-save" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
@@ -931,12 +931,20 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <div class="photo-btn-row" id="shiagePhotoDropZone">
-            <button type="button" class="photo-btn" id="shiagePhotoBtn"><span id="shiagePhotoIcon">📷</span><span id="shiagePhotoLabel">写真・PDFを選ぶ</span></button>
-            <button type="button" class="photo-btn photo-btn-drive" id="shiagePhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
-            <button type="button" class="photo-remove-btn hidden" id="shiagePhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          <div class="memo-photo-zone" id="shiagePhotoDropZone">
+            <div class="memo-photo-thumbs" id="shiagePhotoThumbs"></div>
+            <div class="memo-photo-add-wrap">
+              <button type="button" class="memo-photo-add" id="shiagePhotoAddBtn" aria-haspopup="true" aria-expanded="false">
+                <b>＋</b><span>添付</span>
+              </button>
+              <div class="memo-photo-menu hidden" id="shiagePhotoMenu">
+                <button type="button" id="shiagePhotoPickPcBtn">このパソコンから<small>写真・PDF（何個でも）</small></button>
+                <button type="button" id="shiagePhotoPickDriveBtn">Googleドライブから<small>ドライブのファイルを選ぶ</small></button>
+              </div>
+            </div>
           </div>
           <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
+          <div class="status-note" id="shiagePhotoUploadStatus"></div>
           <input type="file" id="shiagePhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -985,12 +993,20 @@
         </div>
         <div class="field">
           <label>写真（任意）</label>
-          <div class="photo-btn-row" id="senjouPhotoDropZone">
-            <button type="button" class="photo-btn" id="senjouPhotoBtn"><span id="senjouPhotoIcon">📷</span><span id="senjouPhotoLabel">写真・PDFを選ぶ</span></button>
-            <button type="button" class="photo-btn photo-btn-drive" id="senjouPhotoDriveBtn"><span>📁</span><span>ドライブから選ぶ</span></button>
-            <button type="button" class="photo-remove-btn hidden" id="senjouPhotoRemoveBtn" aria-label="写真を削除">✕</button>
+          <div class="memo-photo-zone" id="senjouPhotoDropZone">
+            <div class="memo-photo-thumbs" id="senjouPhotoThumbs"></div>
+            <div class="memo-photo-add-wrap">
+              <button type="button" class="memo-photo-add" id="senjouPhotoAddBtn" aria-haspopup="true" aria-expanded="false">
+                <b>＋</b><span>添付</span>
+              </button>
+              <div class="memo-photo-menu hidden" id="senjouPhotoMenu">
+                <button type="button" id="senjouPhotoPickPcBtn">このパソコンから<small>写真・PDF（何個でも）</small></button>
+                <button type="button" id="senjouPhotoPickDriveBtn">Googleドライブから<small>ドライブのファイルを選ぶ</small></button>
+              </div>
+            </div>
           </div>
           <p class="photo-drop-hint">ここに写真・PDFをドラッグ＆ドロップしても添付できます</p>
+          <div class="status-note" id="senjouPhotoUploadStatus"></div>
           <input type="file" id="senjouPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
         <label class="confirm-row">
@@ -2205,10 +2221,6 @@
   // ==== ③ ツール配置 ====
   var toolEditMode = false;
   var toolPositionsState = { front: [], back: [], cycle: [] };
-  // ツール配置メモの写真・PDF添付は、個別サムネイル表示＋削除に対応するため単一の文字列
-  // （旧pendingMemoPhotoUrl）ではなく配列で持つ（2026-12-11、アコーディオン方式への刷新と同時に変更）。
-  var memoPhotos = [];
-  var memoPhotoIdSeq = 1;
   // 【不具合修正・2026-12-11】document.getElementById()は、DOMから外れた（.remove()された）要素を
   // 見つけられない（「文書に属している」要素しか探せない仕様）。#memoComposeFormはアコーディオン方式
   // のため毎回DOMから外して付け直す作りなので、毎回document.getElementByIdで探し直すと、1回でも
@@ -2746,7 +2758,7 @@
     } else {
       addingNewMemo = false;
     }
-    resetMemoPhotos_();
+    memoPhotoMgr.reset();
     memoFormEl_('memoShareCheck').checked = false;
     memoFormEl_('memoEditCancelBtn').classList.add('hidden');
     memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
@@ -3259,7 +3271,7 @@
     memoFormEl_('toolMemoTitleNew').value = m['タイトル'] || '';
     memoFormEl_('toolMemoNew').value = m['内容'] || '';
     memoFormEl_('memoShareCheck').checked = m['共有フラグ'] === true;
-    setMemoPhotosFromField_(m['写真URL'] || '');
+    memoPhotoMgr.setFromField(m['写真URL'] || '');
     memoFormEl_('memoComposeHead').textContent =
       '✏️ 編集中：' + formatDate(m['タイムスタンプ']) + '　' + (m['タイトル'] || '（無題）');
     memoFormEl_('memoAddBtn').textContent = 'この内容で更新する';
@@ -3274,7 +3286,7 @@
     memoFormEl_('toolMemoTitleNew').value = '';
     memoFormEl_('toolMemoNew').value = '';
     memoFormEl_('memoShareCheck').checked = false;
-    resetMemoPhotos_();
+    memoPhotoMgr.reset();
     memoFormEl_('memoComposeHead').textContent = '📝 新しい記録を追加';
     memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
     memoFormEl_('memoEditCancelBtn').classList.remove('hidden');
@@ -3287,7 +3299,7 @@
     memoFormEl_('toolMemoTitleNew').value = '';
     memoFormEl_('toolMemoNew').value = '';
     memoFormEl_('memoShareCheck').checked = false;
-    resetMemoPhotos_();
+    memoPhotoMgr.reset();
     memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
     memoFormEl_('memoEditCancelBtn').classList.add('hidden');
     renderMemoEditList();
@@ -3459,32 +3471,63 @@
     });
   }
 
-  // 写真添付ボタンの共通配線（③メモ・⑤品質情報記録で使う）。カメラ/アルバム選択・ドラッグ＆ドロップ・
-  // Googleドライブからの選択のいずれも、最終的に同じuploadFiles_()に集約する（2026-12-10、
-  // ドラッグ＆ドロップとドライブ添付を追加した際に共通化）。resetする関数を返す。
-  function wirePhotoUpload(opts) {
-    var btn = document.getElementById(opts.btnId);
-    var input = document.getElementById(opts.inputId);
-    var icon = document.getElementById(opts.iconId);
-    var label = document.getElementById(opts.labelId);
-    var removeBtn = opts.removeBtnId ? document.getElementById(opts.removeBtnId) : null;
-    var driveBtn = opts.driveBtnId ? document.getElementById(opts.driveBtnId) : null;
-    var dropZone = opts.dropZoneId ? document.getElementById(opts.dropZoneId) : btn;
+  // 写真・PDF添付の個別サムネイル表示・削除・QMSポータル式の「＋」添付メニューに対応した
+  // 汎用の仕組み（2026-12-11新設）。当初は③ツール配置メモ専用に作ったが、ユーザー要望で
+  // ⑤仕上専用・洗浄専用・出荷が使っていた単一状態の旧方式（1件だけ・全削除のみ、wirePhotoUpload）
+  // も含め、全ての写真・PDF添付箇所をこの仕組みに統一した（旧関数は使用箇所が無くなったため削除）。
+  function createThumbPhotoManager_(cfg) {
+    var photos = [];
+    var idSeq = 1;
 
-    function uploadFiles_(fileList) {
+    function isPdf(url) { return /\.pdf($|\?)/i.test(String(url || '')); }
+
+    function render() {
+      cfg.thumbsEl.innerHTML = '';
+      photos.forEach(function (p) {
+        var tile = document.createElement('div');
+        tile.className = 'memo-photo-thumb';
+        tile.innerHTML =
+          '<a href="' + escapeAttr(p.url) + '" target="_blank" rel="noopener">' +
+          (isPdf(p.url) ? '<div class="pic pdf">PDF</div>' : '<img src="' + escapeAttr(toPreviewUrl(p.url)) + '" alt="">') +
+          '</a>' +
+          '<button type="button" class="x" aria-label="削除">✕</button>';
+        tile.querySelector('.x').addEventListener('click', function () { removePhoto(p.id); });
+        cfg.thumbsEl.appendChild(tile);
+      });
+    }
+
+    function removePhoto(id) {
+      if (!confirm('添付した写真・PDFを削除しますか？')) return;
+      photos = photos.filter(function (p) { return p.id !== id; });
+      render();
+    }
+
+    function addUrls(urls) {
+      (urls || []).forEach(function (url) { photos.push({ id: idSeq++, url: url }); });
+      render();
+    }
+
+    function setFromField(field) {
+      photos = String(field || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
+        .map(function (url) { return { id: idSeq++, url: url }; });
+      render();
+    }
+
+    function reset() { photos = []; render(); }
+
+    function getUrlString() { return photos.map(function (p) { return p.url; }).join('\n'); }
+
+    function uploadFiles(fileList) {
       var files = Array.prototype.slice.call(fileList || []);
       if (!files.length || !currentZubanData) return;
-      var urls = [];
+      var newUrls = [];
       var chain = Promise.resolve();
       files.forEach(function (file, idx) {
         chain = chain.then(function () {
-          setLoadingText(label, files.length > 1
-            ? 'アップロード中…（' + (idx + 1) + '/' + files.length + '）'
-            : 'アップロード中…');
+          setLoadingText(cfg.statusEl, files.length > 1
+            ? 'アップロード中…（' + (idx + 1) + '/' + files.length + '）' : 'アップロード中…');
           return resizeImageForUpload_(file).then(function (uploadBlob) {
             return fileToBase64(uploadBlob).then(function (base64) {
-              // PDFはresizeImageForUpload_で画像化されず元のFileのまま返ってくるため、
-              // 拡張子も.jpg固定にせず種類に応じて変える（2026-09-14、PDF添付対応）。
               var ext = uploadBlob.type === 'application/pdf' ? '.pdf' : '.jpg';
               var filename = (file.name || 'photo').replace(/\.[^.]+$/, '') + ext;
               return fetch(GAS_API_URL, {
@@ -3498,194 +3541,81 @@
           }).then(function (r) { return r.json(); })
             .then(function (res) {
               if (res.error) throw new Error(res.error);
-              urls.push(res.url);
+              newUrls.push(res.url);
             });
         });
       });
       chain.then(function () {
-        clearLoadingText(label);
-        icon.textContent = '✅';
-        label.textContent = urls.length > 1 ? urls.length + '枚 添付しました' : '添付しました';
-        btn.classList.add('has-photo');
-        if (removeBtn) removeBtn.classList.remove('hidden');
-        opts.onUploaded(urls.join('\n'));
+        clearLoadingText(cfg.statusEl);
+        addUrls(newUrls);
       }).catch(function (err) {
-        clearLoadingText(label);
-        label.textContent = '写真・PDFを選ぶ';
-        alert('写真のアップロードに失敗しました: ' + err.message);
+        clearLoadingText(cfg.statusEl);
+        cfg.statusEl.textContent = 'アップロードに失敗しました: ' + err.message;
       });
     }
 
-    btn.addEventListener('click', function () { input.click(); });
-    input.addEventListener('change', function (e) { uploadFiles_(e.target.files); });
+    cfg.inputEl.addEventListener('change', function (e) {
+      uploadFiles(e.target.files);
+      e.target.value = '';
+    });
 
-    // ドラッグ＆ドロップ（2026-12-10追加）。ボタンの並び全体（dropZone）をドロップ先にする。
+    // QMSポータルと同じ「＋」添付メニュー（このパソコンから／Googleドライブから）。
+    cfg.addBtnEl.addEventListener('click', function () {
+      var opening = cfg.menuEl.classList.contains('hidden');
+      cfg.menuEl.classList.toggle('hidden', !opening);
+      this.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!cfg.menuEl.classList.contains('hidden') &&
+        !cfg.menuEl.contains(e.target) && e.target !== cfg.addBtnEl) {
+        cfg.menuEl.classList.add('hidden');
+        cfg.addBtnEl.setAttribute('aria-expanded', 'false');
+      }
+    });
+    cfg.pickPcBtn.addEventListener('click', function () {
+      cfg.menuEl.classList.add('hidden');
+      cfg.inputEl.click();
+    });
+    cfg.pickDriveBtn.addEventListener('click', function () {
+      cfg.menuEl.classList.add('hidden');
+      if (!currentZubanData) return;
+      openDrivePicker_(uploadFiles);
+    });
+
     ['dragover', 'dragenter'].forEach(function (evt) {
-      dropZone.addEventListener(evt, function (e) { e.preventDefault(); dropZone.classList.add('drag-over'); });
+      cfg.dropZoneEl.addEventListener(evt, function (e) { e.preventDefault(); cfg.dropZoneEl.classList.add('drag-over'); });
     });
     ['dragleave', 'dragend'].forEach(function (evt) {
-      dropZone.addEventListener(evt, function (e) { dropZone.classList.remove('drag-over'); });
+      cfg.dropZoneEl.addEventListener(evt, function () { cfg.dropZoneEl.classList.remove('drag-over'); });
     });
-    dropZone.addEventListener('drop', function (e) {
+    cfg.dropZoneEl.addEventListener('drop', function (e) {
       e.preventDefault();
-      dropZone.classList.remove('drag-over');
-      uploadFiles_(e.dataTransfer && e.dataTransfer.files);
+      cfg.dropZoneEl.classList.remove('drag-over');
+      uploadFiles(e.dataTransfer && e.dataTransfer.files);
     });
 
-    if (driveBtn) {
-      driveBtn.addEventListener('click', function () {
-        if (!currentZubanData) return;
-        openDrivePicker_(uploadFiles_);
-      });
-    }
-
-    // 2026-12-10、不具合修正：以前はUIの見た目（アイコン・文字・has-photoクラス）だけを戻し、
-    // 呼び出し元が持つpendingXxxPhotoUrl変数自体はクリアしていなかった。そのため一度写真を
-    // 添付すると、次に別の投稿を新規作成する際も（今回は添付し直していないのに）前回の
-    // 写真URLがそのまま使い回され、同じ図番内の他の投稿すべてに同じ写真が付いてしまう不具合が
-    // あった（実データで複数投稿が同一URLを共有していたことを確認）。resetはUIを戻すのと同時に
-    // 必ずopts.onUploaded('')を呼び、呼び出し元の変数も空に戻す。
-    function reset() {
-      icon.textContent = '📷';
-      label.textContent = '写真・PDFを選ぶ';
-      btn.classList.remove('has-photo');
-      input.value = '';
-      if (removeBtn) removeBtn.classList.add('hidden');
-      opts.onUploaded('');
-    }
-    if (removeBtn) {
-      removeBtn.addEventListener('click', function () {
-        if (!confirm('添付した写真・PDFを削除しますか？')) return;
-        reset();
-      });
-    }
-    return reset;
+    return { setFromField: setFromField, reset: reset, getUrlString: getUrlString };
   }
 
-  // ③ツール配置メモの写真・PDF添付（2026-12-11、アコーディオン方式への刷新と同時に作り直した）。
-  // ⑤仕上専用・洗浄専用・出荷が使う単一状態のwirePhotoUpload（旧方式）とは別に、個別サムネイル
-  // 表示・削除・QMSポータル式の「＋」添付メニューに対応した専用の仕組みをここに実装する。
-  function memoPhotoIsPdf_(url) { return /\.pdf($|\?)/i.test(String(url || '')); }
-
-  function renderMemoPhotoThumbs_() {
-    var wrap = memoFormEl_('memoPhotoThumbs');
-    wrap.innerHTML = '';
-    memoPhotos.forEach(function (p) {
-      var tile = document.createElement('div');
-      tile.className = 'memo-photo-thumb';
-      var isPdf = memoPhotoIsPdf_(p.url);
-      tile.innerHTML =
-        '<a href="' + escapeAttr(p.url) + '" target="_blank" rel="noopener">' +
-        (isPdf ? '<div class="pic pdf">PDF</div>' : '<img src="' + escapeAttr(toPreviewUrl(p.url)) + '" alt="">') +
-        '</a>' +
-        '<button type="button" class="x" aria-label="削除">✕</button>';
-      tile.querySelector('.x').addEventListener('click', function () { removeMemoPhoto_(p.id); });
-      wrap.appendChild(tile);
-    });
-  }
-
-  function removeMemoPhoto_(id) {
-    if (!confirm('添付した写真・PDFを削除しますか？')) return;
-    memoPhotos = memoPhotos.filter(function (p) { return p.id !== id; });
-    renderMemoPhotoThumbs_();
-  }
-
-  function addMemoPhotoUrls_(urls) {
-    (urls || []).forEach(function (url) { memoPhotos.push({ id: memoPhotoIdSeq++, url: url }); });
-    renderMemoPhotoThumbs_();
-  }
-
-  function setMemoPhotosFromField_(field) {
-    memoPhotos = String(field || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
-      .map(function (url) { return { id: memoPhotoIdSeq++, url: url }; });
-    renderMemoPhotoThumbs_();
-  }
-
-  function resetMemoPhotos_() {
-    memoPhotos = [];
-    renderMemoPhotoThumbs_();
-  }
-
-  function uploadMemoPhotoFiles_(fileList) {
-    var files = Array.prototype.slice.call(fileList || []);
-    if (!files.length || !currentZubanData) return;
-    var statusEl = memoFormEl_('memoPhotoUploadStatus');
-    var newUrls = [];
-    var chain = Promise.resolve();
-    files.forEach(function (file, idx) {
-      chain = chain.then(function () {
-        setLoadingText(statusEl, files.length > 1
-          ? 'アップロード中…（' + (idx + 1) + '/' + files.length + '）' : 'アップロード中…');
-        return resizeImageForUpload_(file).then(function (uploadBlob) {
-          return fileToBase64(uploadBlob).then(function (base64) {
-            var ext = uploadBlob.type === 'application/pdf' ? '.pdf' : '.jpg';
-            var filename = (file.name || 'photo').replace(/\.[^.]+$/, '') + ext;
-            return fetch(GAS_API_URL, {
-              method: 'POST',
-              body: JSON.stringify({
-                action: 'uploadPhoto', zuban: currentZubanData.zuban,
-                filename: filename, mimeType: uploadBlob.type || 'image/jpeg', dataBase64: base64
-              })
-            });
-          });
-        }).then(function (r) { return r.json(); })
-          .then(function (res) {
-            if (res.error) throw new Error(res.error);
-            newUrls.push(res.url);
-          });
-      });
-    });
-    chain.then(function () {
-      clearLoadingText(statusEl);
-      addMemoPhotoUrls_(newUrls);
-    }).catch(function (err) {
-      clearLoadingText(statusEl);
-      statusEl.textContent = 'アップロードに失敗しました: ' + err.message;
-    });
-  }
-
-  var memoPhotoInputEl = memoFormEl_('memoPhotoInput');
-  var memoPhotoAddBtnEl = memoFormEl_('memoPhotoAddBtn');
-  memoPhotoInputEl.addEventListener('change', function (e) {
-    uploadMemoPhotoFiles_(e.target.files);
-    e.target.value = '';
+  var memoPhotoMgr = createThumbPhotoManager_({
+    thumbsEl: memoFormEl_('memoPhotoThumbs'), addBtnEl: memoFormEl_('memoPhotoAddBtn'), menuEl: memoFormEl_('memoPhotoMenu'),
+    pickPcBtn: memoFormEl_('memoPhotoPickPcBtn'), pickDriveBtn: memoFormEl_('memoPhotoPickDriveBtn'),
+    inputEl: memoFormEl_('memoPhotoInput'), dropZoneEl: memoFormEl_('memoPhotoDropZone'), statusEl: memoFormEl_('memoPhotoUploadStatus')
   });
-
-  // QMSポータルと同じ「＋」添付メニュー（このパソコンから／Googleドライブから）。
-  var memoPhotoMenuEl = memoFormEl_('memoPhotoMenu');
-  memoPhotoAddBtnEl.addEventListener('click', function () {
-    var opening = memoPhotoMenuEl.classList.contains('hidden');
-    memoPhotoMenuEl.classList.toggle('hidden', !opening);
-    this.setAttribute('aria-expanded', opening ? 'true' : 'false');
+  var shukkaPhotoMgr = createThumbPhotoManager_({
+    thumbsEl: document.getElementById('shukkaPhotoThumbs'), addBtnEl: document.getElementById('shukkaPhotoAddBtn'), menuEl: document.getElementById('shukkaPhotoMenu'),
+    pickPcBtn: document.getElementById('shukkaPhotoPickPcBtn'), pickDriveBtn: document.getElementById('shukkaPhotoPickDriveBtn'),
+    inputEl: document.getElementById('shukkaPhotoInput'), dropZoneEl: document.getElementById('shukkaPhotoDropZone'), statusEl: document.getElementById('shukkaPhotoUploadStatus')
   });
-  document.addEventListener('click', function (e) {
-    if (!memoPhotoMenuEl.classList.contains('hidden') &&
-      !memoPhotoMenuEl.contains(e.target) && e.target.id !== 'memoPhotoAddBtn') {
-      memoPhotoMenuEl.classList.add('hidden');
-      memoPhotoAddBtnEl.setAttribute('aria-expanded', 'false');
-    }
+  var shiagePhotoMgr = createThumbPhotoManager_({
+    thumbsEl: document.getElementById('shiagePhotoThumbs'), addBtnEl: document.getElementById('shiagePhotoAddBtn'), menuEl: document.getElementById('shiagePhotoMenu'),
+    pickPcBtn: document.getElementById('shiagePhotoPickPcBtn'), pickDriveBtn: document.getElementById('shiagePhotoPickDriveBtn'),
+    inputEl: document.getElementById('shiagePhotoInput'), dropZoneEl: document.getElementById('shiagePhotoDropZone'), statusEl: document.getElementById('shiagePhotoUploadStatus')
   });
-  memoFormEl_('memoPhotoPickPcBtn').addEventListener('click', function () {
-    memoPhotoMenuEl.classList.add('hidden');
-    memoPhotoInputEl.click();
-  });
-  memoFormEl_('memoPhotoPickDriveBtn').addEventListener('click', function () {
-    memoPhotoMenuEl.classList.add('hidden');
-    if (!currentZubanData) return;
-    openDrivePicker_(uploadMemoPhotoFiles_);
-  });
-
-  var memoPhotoDropZoneEl = memoFormEl_('memoPhotoDropZone');
-  ['dragover', 'dragenter'].forEach(function (evt) {
-    memoPhotoDropZoneEl.addEventListener(evt, function (e) { e.preventDefault(); memoPhotoDropZoneEl.classList.add('drag-over'); });
-  });
-  ['dragleave', 'dragend'].forEach(function (evt) {
-    memoPhotoDropZoneEl.addEventListener(evt, function () { memoPhotoDropZoneEl.classList.remove('drag-over'); });
-  });
-  memoPhotoDropZoneEl.addEventListener('drop', function (e) {
-    e.preventDefault();
-    memoPhotoDropZoneEl.classList.remove('drag-over');
-    uploadMemoPhotoFiles_(e.dataTransfer && e.dataTransfer.files);
+  var senjouPhotoMgr = createThumbPhotoManager_({
+    thumbsEl: document.getElementById('senjouPhotoThumbs'), addBtnEl: document.getElementById('senjouPhotoAddBtn'), menuEl: document.getElementById('senjouPhotoMenu'),
+    pickPcBtn: document.getElementById('senjouPhotoPickPcBtn'), pickDriveBtn: document.getElementById('senjouPhotoPickDriveBtn'),
+    inputEl: document.getElementById('senjouPhotoInput'), dropZoneEl: document.getElementById('senjouPhotoDropZone'), statusEl: document.getElementById('senjouPhotoUploadStatus')
   });
 
   // ツール配置メモの自由入力欄に、手書きメモの写真をAIでそのまま文字起こしして流し込む
@@ -3733,7 +3663,7 @@
     if (!content) { alert('内容を入力してください'); return; }
     var isEdit = !!editingMemoId;
     if (!isEdit && !selectedMachine) { alert('機械名を選ぶか、新しく追加してから記録してください'); return; }
-    var photoUrl = memoPhotos.map(function (p) { return p.url; }).join('\n');
+    var photoUrl = memoPhotoMgr.getUrlString();
     var payload = isEdit
       ? { action: 'updateToolMemo', postId: editingMemoId, title: title, content: content, photoUrl: photoUrl, shared: memoFormEl_('memoShareCheck').checked, idToken: currentUser.idToken }
       : { action: 'postToolMemo', zuban: currentZubanData.zuban, machineName: selectedMachine, idToken: currentUser.idToken, title: title, content: content, photoUrl: photoUrl, shared: memoFormEl_('memoShareCheck').checked, asEmail: impersonateAsEmail || undefined };
@@ -3829,16 +3759,7 @@
     if (showShukka) {
       document.getElementById('packMethodInput').value = spec['梱包方法'] || '';
       document.getElementById('shipOtherInput').value = spec['その他必要事項'] || '';
-      pendingShukkaPhotoUrl = spec['梱包写真URL'] || '';
-      document.getElementById('shukkaPhotoPreview').innerHTML = buildPhotoHtml_(pendingShukkaPhotoUrl);
-      if (pendingShukkaPhotoUrl) {
-        document.getElementById('shukkaPhotoIcon').textContent = '✅';
-        document.getElementById('shukkaPhotoLabel').textContent = '添付しました';
-        document.getElementById('shukkaPhotoBtn').classList.add('has-photo');
-        document.getElementById('shukkaPhotoRemoveBtn').classList.remove('hidden');
-      } else {
-        resetShukkaPhotoBtn();
-      }
+      shukkaPhotoMgr.setFromField(spec['梱包写真URL'] || '');
     }
     if (showShiage) {
       cancelEditShiageLog();
@@ -3931,7 +3852,7 @@
     if (!document.getElementById('specShukkaSection').classList.contains('hidden')) {
       fields['梱包方法'] = document.getElementById('packMethodInput').value;
       fields['その他必要事項'] = document.getElementById('shipOtherInput').value;
-      fields['梱包写真URL'] = pendingShukkaPhotoUrl;
+      fields['梱包写真URL'] = shukkaPhotoMgr.getUrlString();
       hasSpecFields = true;
     }
     if (hasSpecFields) saveShippingSpecFields(fields, '生産管理・出荷情報', 'specSaveBtn');
@@ -3957,43 +3878,22 @@
       '借用ゲージ有無': getChipValue('gauge'), '借用ゲージ種類': document.getElementById('gaugeDetailInput').value
     }, '生産管理専用', 'specSeisanSaveBtn');
   });
-  var pendingShukkaPhotoUrl = '';
-  var resetShukkaPhotoBtn = wirePhotoUpload({
-    btnId: 'shukkaPhotoBtn', iconId: 'shukkaPhotoIcon', labelId: 'shukkaPhotoLabel', inputId: 'shukkaPhotoInput',
-    removeBtnId: 'shukkaPhotoRemoveBtn', driveBtnId: 'shukkaPhotoDriveBtn', dropZoneId: 'shukkaPhotoDropZone',
-    onUploaded: function (url) { pendingShukkaPhotoUrl = url; document.getElementById('shukkaPhotoPreview').innerHTML = buildPhotoHtml_(url); }
-  });
   document.getElementById('specShukkaSaveBtn').addEventListener('click', function () {
     saveShippingSpecFields({
       '梱包方法': document.getElementById('packMethodInput').value,
       'その他必要事項': document.getElementById('shipOtherInput').value,
-      '梱包写真URL': pendingShukkaPhotoUrl
+      '梱包写真URL': shukkaPhotoMgr.getUrlString()
     }, '出荷（梱包・その他）', 'specShukkaSaveBtn');
   });
   // ==== 仕上専用｜品質情報を記録する（品証の品質情報ログと同じ仕組み、部署='仕上げ'） ====
-  var pendingShiagePhotoUrl = '';
   var editingShiageId = null;
-
-  var resetShiagePhotoBtn = wirePhotoUpload({
-    btnId: 'shiagePhotoBtn', iconId: 'shiagePhotoIcon', labelId: 'shiagePhotoLabel', inputId: 'shiagePhotoInput',
-    removeBtnId: 'shiagePhotoRemoveBtn', driveBtnId: 'shiagePhotoDriveBtn', dropZoneId: 'shiagePhotoDropZone',
-    onUploaded: function (url) { pendingShiagePhotoUrl = url; }
-  });
 
   function startEditShiageLog(row) {
     goToQi();
     editingShiageId = row['投稿ID'];
     document.getElementById('shiageContentInput').value = row['内容'] || '';
     document.getElementById('shiageShareCheck').checked = row['共有フラグ'] === true;
-    pendingShiagePhotoUrl = row['写真URL'] || '';
-    if (pendingShiagePhotoUrl) {
-      document.getElementById('shiagePhotoIcon').textContent = '✅';
-      document.getElementById('shiagePhotoLabel').textContent = '添付しました';
-      document.getElementById('shiagePhotoBtn').classList.add('has-photo');
-      document.getElementById('shiagePhotoRemoveBtn').classList.remove('hidden');
-    } else {
-      resetShiagePhotoBtn();
-    }
+    shiagePhotoMgr.setFromField(row['写真URL'] || '');
     document.getElementById('shiageSaveBtn').textContent = 'この内容で更新する';
     document.getElementById('shiageEditCancelBtn').classList.remove('hidden');
   }
@@ -4002,7 +3902,7 @@
     editingShiageId = null;
     document.getElementById('shiageContentInput').value = '';
     document.getElementById('shiageShareCheck').checked = false;
-    resetShiagePhotoBtn();
+    shiagePhotoMgr.reset();
     document.getElementById('shiageSaveBtn').textContent = '仕上専用を記録する';
     document.getElementById('shiageEditCancelBtn').classList.add('hidden');
   }
@@ -4013,11 +3913,12 @@
     var content = document.getElementById('shiageContentInput').value.trim();
     if (!content) { alert('内容を入力してください'); return; }
     var isEdit = !!editingShiageId;
+    var shiagePhotoUrl = shiagePhotoMgr.getUrlString();
     var payload = isEdit
-      ? { action: 'updateQualityLog', postId: editingShiageId, department: '仕上げ', content: content, photoUrl: pendingShiagePhotoUrl, shared: document.getElementById('shiageShareCheck').checked, idToken: currentUser.idToken }
+      ? { action: 'updateQualityLog', postId: editingShiageId, department: '仕上げ', content: content, photoUrl: shiagePhotoUrl, shared: document.getElementById('shiageShareCheck').checked, idToken: currentUser.idToken }
       : {
           action: 'postQualityLog', zuban: currentZubanData.zuban, department: '仕上げ', idToken: currentUser.idToken,
-          content: content, photoUrl: pendingShiagePhotoUrl, shared: document.getElementById('shiageShareCheck').checked,
+          content: content, photoUrl: shiagePhotoUrl, shared: document.getElementById('shiageShareCheck').checked,
           asEmail: impersonateAsEmail || undefined
         };
     var shiageQiStatusEl = document.getElementById('qiStatus');
@@ -4030,7 +3931,7 @@
         else {
           document.getElementById('shiageContentInput').value = '';
           document.getElementById('shiageShareCheck').checked = false;
-          resetShiagePhotoBtn();
+          shiagePhotoMgr.reset();
         }
         return refreshZubanData();
       })
@@ -4043,7 +3944,6 @@
   });
 
   // ==== 洗浄専用｜品質情報を記録する（部署='洗浄'、真空洗浄機・バレル情報の項目つき） ====
-  var pendingSenjouPhotoUrl = '';
   var editingSenjouId = null;
   var senjouFieldSuggestionsLoaded = false;
 
@@ -4079,12 +3979,6 @@
     return (hh < 10 ? '0' + hh : hh) + ':' + (mm < 10 ? '0' + mm : mm);
   }
 
-  var resetSenjouPhotoBtn = wirePhotoUpload({
-    btnId: 'senjouPhotoBtn', iconId: 'senjouPhotoIcon', labelId: 'senjouPhotoLabel', inputId: 'senjouPhotoInput',
-    removeBtnId: 'senjouPhotoRemoveBtn', driveBtnId: 'senjouPhotoDriveBtn', dropZoneId: 'senjouPhotoDropZone',
-    onUploaded: function (url) { pendingSenjouPhotoUrl = url; }
-  });
-
   function startEditSenjouLog(row) {
     goToQi();
     editingSenjouId = row['投稿ID'];
@@ -4095,15 +3989,7 @@
     document.getElementById('senjouFreqInput').value = row['バレル周波数'] || '';
     document.getElementById('senjouTimeInput').value = minutesLabelToTimeValue_(row['バレル時間']);
     setChipValue('senjouWire', row['バレルワイヤー'] || '');
-    pendingSenjouPhotoUrl = row['写真URL'] || '';
-    if (pendingSenjouPhotoUrl) {
-      document.getElementById('senjouPhotoIcon').textContent = '✅';
-      document.getElementById('senjouPhotoLabel').textContent = '添付しました';
-      document.getElementById('senjouPhotoBtn').classList.add('has-photo');
-      document.getElementById('senjouPhotoRemoveBtn').classList.remove('hidden');
-    } else {
-      resetSenjouPhotoBtn();
-    }
+    senjouPhotoMgr.setFromField(row['写真URL'] || '');
     document.getElementById('senjouSaveBtn').textContent = 'この内容で更新する';
     document.getElementById('senjouEditCancelBtn').classList.remove('hidden');
   }
@@ -4117,7 +4003,7 @@
     document.getElementById('senjouFreqInput').value = '';
     document.getElementById('senjouTimeInput').value = '';
     setChipValue('senjouWire', '');
-    resetSenjouPhotoBtn();
+    senjouPhotoMgr.reset();
     document.getElementById('senjouSaveBtn').textContent = '洗浄専用を記録する';
     document.getElementById('senjouEditCancelBtn').classList.add('hidden');
   }
@@ -4133,15 +4019,16 @@
     var barrelFreq = document.getElementById('senjouFreqInput').value;
     var barrelTime = timeValueToMinutesLabel_(document.getElementById('senjouTimeInput').value);
     var barrelWire = getChipValue('senjouWire');
+    var senjouPhotoUrl = senjouPhotoMgr.getUrlString();
     var payload = isEdit
       ? {
-          action: 'updateQualityLog', postId: editingSenjouId, department: '洗浄', content: content, photoUrl: pendingSenjouPhotoUrl,
+          action: 'updateQualityLog', postId: editingSenjouId, department: '洗浄', content: content, photoUrl: senjouPhotoUrl,
           shared: document.getElementById('senjouShareCheck').checked, idToken: currentUser.idToken,
           ultrasonic: ultrasonic, barrelMedia: barrelMedia, barrelFreq: barrelFreq, barrelTime: barrelTime, barrelWire: barrelWire
         }
       : {
           action: 'postQualityLog', zuban: currentZubanData.zuban, department: '洗浄', idToken: currentUser.idToken,
-          content: content, photoUrl: pendingSenjouPhotoUrl, shared: document.getElementById('senjouShareCheck').checked,
+          content: content, photoUrl: senjouPhotoUrl, shared: document.getElementById('senjouShareCheck').checked,
           ultrasonic: ultrasonic, barrelMedia: barrelMedia, barrelFreq: barrelFreq, barrelTime: barrelTime, barrelWire: barrelWire,
           asEmail: impersonateAsEmail || undefined
         };
