@@ -154,6 +154,9 @@
   .screen { display: none; flex-direction: column; gap: 18px; max-width: 820px; margin: 0 auto; width: 100%; }
   .screen.active { display: flex; }
   .screen[data-screen="tools"].active { max-width: none; }
+  /* ツール配置メモタブは1列構成のため、レイアウトタブ用の全幅解除を打ち消してpagehead・機械切替
+     行も含め画面全体を760pxに戻す（2026-12-13、見出し・ボタンだけ左に寄って見える不具合の修正）。 */
+  .screen[data-screen="tools"].active.tab-memo { max-width: 760px; }
 
   /* 2026-11-09：QR読み取り／図番検索の選択カード（検査記録ポータルの新規作成画面と同じ考え方）。 */
   .start-choice-row { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -365,10 +368,9 @@
   .tools-header .zuban-inline { font-family: var(--font-mono); font-weight: 700; color: var(--accent); font-size: 1rem; }
   .tool-view-wrap, #toolEditWrap { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 12px; }
   #toolTabMemoView, #toolTabLayoutView, #toolTabMemoEdit, #toolTabLayoutEdit { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 12px; }
-  /* ③画面自体は3列のツールレイアウト表のために横幅を無制限にしている（.screen[data-screen="tools"]）が、
-     メモタブは1列のフォーム・一覧のため、その幅のまま広げると入力欄やボタンが間延びする
-     （2026-12-11、ユーザー指摘を受けて対応）。レイアウトタブは従来通り無制限のまま。 */
-  #toolTabMemoView, #toolTabMemoEdit { max-width: 760px; width: 100%; margin: 0 auto; }
+  /* メモタブの幅制限は2026-12-13、.screen[data-screen="tools"].active.tab-memo側（画面全体）に
+     移した。見出し・機械切替ボタン行はtoolTabMemoView/Editの外側にあり、ここだけを絞っても
+     それらは揃わなかったため（2026-12-11時点の対応では見出し・ボタン列が広いまま左に取り残されていた）。 */
   #toolEditWrap { position: relative; }
   /* 機械名が未選択の間、編集入力を触れなくして注意を表示する（2026-09-07追加）。 */
   .machine-required-overlay {
@@ -526,7 +528,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.23.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.23.1</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -2245,6 +2247,9 @@
     document.getElementById('toolTabLayoutEdit').classList.toggle('hidden', !showLayout);
     document.getElementById('toolsPageTitle').textContent =
       ocrMode ? 'ツール配置（読み取り結果の確認）' : (currentToolTab === 'layout' ? 'ツールレイアウト' : 'ツール配置メモ');
+    // メモタブ（1列構成）の時だけ画面全体を760pxに絞り、見出し・機械切替ボタン行も含めて
+    // 中央寄せする（2026-12-13、レイアウトタブは3列表のため従来通り無制限のまま）。
+    document.querySelector('.screen[data-screen="tools"]').classList.toggle('tab-memo', showMemo && !showLayout);
     // レール側のロック表示・現在地ハイライトを更新する。
     updateRailNav_();
   }
