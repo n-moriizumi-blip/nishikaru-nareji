@@ -599,7 +599,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.1</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.2</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -1255,7 +1255,7 @@
   // 反応する独自実装に置き換える（main自体はoverscroll-behavior-y:containでブラウザ標準の
   // ジェスチャーへは伝わらないようにしてある）。PULL_REFRESH_THRESHOLDを標準よりかなり長めに
   // 取ることで、誤って更新してしまうことを防ぐ。
-  var PULL_REFRESH_THRESHOLD = 160; // この距離(px)を超えてから指を離すとリロードする（2026-11-23、110→160に延長）
+  var PULL_REFRESH_THRESHOLD = 300; // この距離(px)を超えてから指を離すとリロードする（2026-11-23、110→160。2026-12-15、誤動作しにくいようさらに160→300に延長）
   var pullStartY = null;
   var pullActive = false;
   var pullIndicatorEl = document.getElementById('pullIndicator');
