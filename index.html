@@ -26,7 +26,7 @@
     --ok: #2f7d5b; --ok-soft: #dcefe4;
     --info: #2f6690; --info-soft: #dce8f2;
     --mustard: #8a6d1f;
-    --lavender: #7a5fa8;
+    --lavender: #7a5fa8; --lavender-soft: #ece6f5;
     --viewfinder-bg: #0C0B09;
     --rail: #182333; --rail-ink: #e9e3d2; --rail-dim: #8694a6; --rail-active: #2a3b52;
     --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", -apple-system, "Yu Gothic UI", "Segoe UI", sans-serif;
@@ -158,19 +158,21 @@
      行も含め画面全体を760pxに戻す（2026-12-13、見出し・ボタンだけ左に寄って見える不具合の修正）。 */
   .screen[data-screen="tools"].active.tab-memo { max-width: 760px; }
 
-  /* 2026-11-09：QR読み取り／図番検索の選択カード（検査記録ポータルの新規作成画面と同じ考え方）。 */
-  .start-choice-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  /* 2026-11-09：QR読み取り／図番検索の選択カード（検査記録ポータルの新規作成画面と同じ考え方）。
+     2026-12-13、Webモックアップに合わせて余白・角丸・文字サイズをより余裕のある見た目に拡大
+     （アイコン自体はユーザー指示で現状維持）。 */
+  .start-choice-row { display: flex; gap: 18px; flex-wrap: wrap; }
   .start-choice {
-    flex: 1 1 200px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 18px 16px;
+    flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px;
     text-align: left; cursor: pointer; font: inherit; color: var(--ink); box-shadow: var(--shadow-sm);
     transition: box-shadow .15s, transform .15s;
   }
   .start-choice:hover { border-color: var(--accent); box-shadow: var(--shadow-md); transform: translateY(-2px); }
-  .start-choice .ic { font-size: 28px; line-height: 1; margin-bottom: 4px; }
-  .start-choice .ic-qr { width: 28px; height: 28px; }
-  .start-choice b { font-size: 0.98rem; font-weight: 900; }
-  .start-choice span { font-size: 0.8rem; color: var(--ink-soft); line-height: 1.5; }
+  .start-choice .ic { font-size: 30px; line-height: 1; }
+  .start-choice .ic-qr { width: 30px; height: 30px; }
+  .start-choice b { font-size: 1.12rem; font-weight: 900; }
+  .start-choice span { font-size: 0.86rem; color: var(--ink-soft); line-height: 1.6; }
   #camWrap { position: relative; width: 100%; max-width: 340px; margin: 0 auto; }
   #camWrap.hidden { display: none; }
   .viewfinder {
@@ -224,7 +226,13 @@
      置かれているためボタン本来の内容幅のまま左寄せで表示されていた（他画面の保存ボタンは
      .screen自体がflex列でstretchされ全幅になるため左寄せにならない）。中央寄せの指摘を受け、
      内容幅のまま中央配置にする（margin:autoはflex列内でもstretchを無効化して中央寄せできる）。 */
-  .qi-section-save { display: block; margin: 14px auto 0; }
+  /* 2026-12-13、Webモックアップに合わせ各専用セクションを.cardで囲い、保存ボタン・共有チェックを
+     上の入力欄から区切った1つの footer 行にまとめた（従来は全幅ボタンを縦に積んでいた）。 */
+  .qi-section-footer {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line);
+  }
+  .qi-section-footer.end-only { justify-content: flex-end; }
 
   .manual-entry { display: none; flex-direction: column; gap: 10px; }
   .manual-entry.active { display: flex; }
@@ -340,7 +348,10 @@
   .field input[type="time"] { color-scheme: light; }
   .photo-drop-hint { font-size: 0.74rem; color: var(--ink-soft); margin: -4px 0 0; }
   .tip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 14px 15px; }
-  .tip-card .tags { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  /* 2026-12-13、Webモックアップに合わせ日付・タイトルと編集/削除ボタンを1行にまとめた
+     （従来は編集/削除が一番下の投稿者名の行にあり、見出しと離れていた）。 */
+  .tip-card .tags { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+  .tip-card .tags-left { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .tip-card .tags .tip-title { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
   .tip-card .tag { font-size: 0.72rem; font-family: var(--font-mono); background: var(--surface-2); color: var(--ink-soft); padding: 4px 10px; border-radius: 4px; font-weight: 700; border: 1px solid var(--line); }
   .tip-card p { font-size: 0.9rem; margin: 0 0 8px; line-height: 1.65; white-space: pre-wrap; }
@@ -368,7 +379,14 @@
   /* ==== ④ 紙の取込確認 ==== */
   .ocr-review-banner { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius-card); padding: 14px; flex: none; box-shadow: var(--shadow-sm); }
   .ocr-review-banner .ocr-review-photos { display: flex; gap: 8px; overflow-x: auto; margin: 10px 0; scroll-snap-type: x mandatory; }
-  .ocr-review-banner .ocr-review-photos img { flex: 0 0 88%; max-width: 88%; border-radius: 4px; display: block; border: 1px solid var(--line); scroll-snap-align: start; }
+  /* 2026-12-13、Webモックアップに合わせ各原本写真に「原本①」等の番号バッジを付けた
+     （複数枚ある場合にどれが何枚目か分かりやすくするため）。 */
+  .ocr-review-banner .ocr-review-photo { position: relative; flex: 0 0 88%; max-width: 88%; scroll-snap-align: start; }
+  .ocr-review-banner .ocr-review-photo img { width: 100%; border-radius: 4px; display: block; border: 1px solid var(--line); }
+  .ocr-review-banner .ocr-review-photo-badge {
+    position: absolute; top: 6px; left: 6px; background: var(--rail); color: var(--rail-ink);
+    font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  }
   /* OCR確認中は変更履歴メモを内側スクロールに閉じ込めず、全文が見えるようページ全体を伸ばす */
   #toolEditWrap.ocr-review-mode .memo-edit-wrap,
   #toolEditWrap.ocr-review-mode .memo-zone { flex: none; overflow: visible; min-height: 0; }
@@ -469,8 +487,13 @@
      被らない黄色・マスタード系にする（2026-09-13、ユーザー選択）。 */
   .tool-view-row .offset-no { color: var(--mustard); font-weight: 400; }
   /* 工具種類はT番と同じ.tを使うと見分けがつきにくいため、既存の色と被らない薄紫・ラベンダー系に
-     分ける（2026-09-13、ユーザー選択）。 */
-  .tool-view-row .category-label { color: var(--lavender); font-weight: 700; }
+     分ける（2026-09-13、ユーザー選択）。2026-12-13、.tクラスを外しても塗りのピルで視認性を保つよう
+     専用スタイルに変更（従来は.tのアンバー背景とcategory-labelのラベンダー文字が重なり、低コントラ
+     ストで読めなくなっていた不具合の修正）。 */
+  .tool-view-row .category-label {
+    font-size: 0.78rem; font-weight: 800; color: var(--lavender); background: var(--lavender-soft);
+    border-radius: 999px; padding: 2px 9px; overflow-wrap: anywhere;
+  }
   /* 補足情報（シフト・取付方式・取付位置/Y軸位置・突切の方向/刃形・メーカー・品番等）は白（--ink）で
      表示し、視認性を上げつつ主要項目（T番・工具種類）とは大きさで差をつける（2026-09-12）。 */
   .tool-view-row .shift { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
@@ -531,10 +554,11 @@
     padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm);
   }
   .dd-group .chip-row { margin-top: 2px; }
-  .dd-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .dd-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
+  /* 2026-12-13、Webモックアップに合わせ丸い✕アイコンボタンに変更（従来は「削除」の文字ボタン）。 */
   .defect-row-remove-btn {
-    font-family: inherit; border: 1px solid var(--alert); background: transparent; border-radius: 999px;
-    padding: 8px 14px; font-size: 0.8rem; font-weight: 700; color: var(--alert); cursor: pointer;
+    font-family: inherit; width: 30px; height: 30px; flex: none; border: none; border-radius: 50%;
+    background: var(--alert-soft); color: var(--alert-ink); font-size: 0.9rem; font-weight: 900; cursor: pointer;
   }
   /* 良品数・寸法出しした数・不良明細の個数で共通して使うステッパー（±ボタン付き数値入力、2026-12-13追加）。
      既存のnumber inputをそのままステッパーの表示部に使うことで、値の読み書きコード側は無改修で済む。 */
@@ -557,7 +581,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.25.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.26.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -712,7 +736,9 @@
     <!-- SCREEN 4: 紙の取込確認 -->
     <section class="screen" data-screen="paperImport">
       <div class="pagehead"><h1>紙の取込確認</h1><span class="zuban-inline" id="paperImportZubanHeader"></span></div>
-      <p class="status-note">ツールレイアウト表の紙をカメラで撮影するか、写真を選んでください（表裏や複数ページある場合は複数枚まとめて撮影・選択できます）。AIが内容を読み取り、次の画面で1件ずつ原本と照合してから登録します。</p>
+      <div class="ocr-review-banner">
+        <p>ツールレイアウト表の紙をカメラで撮影するか、写真を選んでください（表裏や複数ページある場合は複数枚まとめて撮影・選択できます）。<strong>AIが内容を読み取り、次の画面で1件ずつ原本と照合してから登録します。</strong></p>
+      </div>
 
       <div class="field">
         <div class="section-label sub">機械名（この紙のレイアウトはどの機械のものか）</div>
@@ -893,7 +919,7 @@
       </div>
 
 
-      <div id="specSeisanSection" class="hidden">
+      <div id="specSeisanSection" class="hidden card">
         <div class="section-label">生産管理専用｜生産管理課専用項目（生産管理担当のみ編集・図番ごとに1件、上書き）</div>
         <div class="field">
           <label>カット品</label>
@@ -920,10 +946,12 @@
           <label>ゲージの種類（自由入力）</label>
           <input type="text" id="gaugeDetailInput" placeholder="例：限界ピンゲージ φ8.0">
         </div>
-        <button type="button" class="btn btn-secondary qi-section-save" id="specSeisanSaveBtn">生産管理専用を保存する</button>
+        <div class="qi-section-footer end-only">
+          <button type="button" class="btn btn-secondary" id="specSeisanSaveBtn">生産管理専用を保存する</button>
+        </div>
       </div>
 
-      <div id="specShukkaSection" class="hidden">
+      <div id="specShukkaSection" class="hidden card">
         <div class="section-label">出荷｜梱包・その他（生産管理課「出荷」担当のみ編集・図番ごとに1件、上書き）</div>
         <div class="field">
           <label>梱包方法</label>
@@ -951,10 +979,12 @@
           <div class="status-note" id="shukkaPhotoUploadStatus"></div>
           <input type="file" id="shukkaPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
-        <button type="button" class="btn btn-secondary qi-section-save" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
+        <div class="qi-section-footer end-only">
+          <button type="button" class="btn btn-secondary" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
+        </div>
       </div>
 
-      <div id="specShiageSection" class="hidden">
+      <div id="specShiageSection" class="hidden card">
         <div class="section-label">仕上専用｜品質情報を記録する（仕上げ担当のみ・複数件記録できます）</div>
         <div class="field">
           <label>内容</label>
@@ -978,15 +1008,19 @@
           <div class="status-note" id="shiagePhotoUploadStatus"></div>
           <input type="file" id="shiagePhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
-        <label class="confirm-row">
-          <input type="checkbox" id="shiageShareCheck">
-          <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
-        </label>
-        <button type="button" class="btn btn-secondary qi-section-save" id="shiageSaveBtn">仕上専用を記録する</button>
-        <button type="button" class="btn btn-ghost hidden" id="shiageEditCancelBtn">編集をキャンセル</button>
+        <div class="qi-section-footer">
+          <label class="confirm-row">
+            <input type="checkbox" id="shiageShareCheck">
+            <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
+          </label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="shiageSaveBtn">仕上専用を記録する</button>
+            <button type="button" class="btn btn-ghost hidden" id="shiageEditCancelBtn">編集をキャンセル</button>
+          </div>
+        </div>
       </div>
 
-      <div id="specSenjouSection" class="hidden">
+      <div id="specSenjouSection" class="hidden card">
         <div class="section-label">洗浄専用｜品質情報を記録する（洗浄担当のみ・複数件記録できます）</div>
         <div class="section-label sub">真空洗浄機</div>
         <div class="field">
@@ -1040,12 +1074,16 @@
           <div class="status-note" id="senjouPhotoUploadStatus"></div>
           <input type="file" id="senjouPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
-        <label class="confirm-row">
-          <input type="checkbox" id="senjouShareCheck">
-          <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
-        </label>
-        <button type="button" class="btn btn-secondary qi-section-save" id="senjouSaveBtn">洗浄専用を記録する</button>
-        <button type="button" class="btn btn-ghost hidden" id="senjouEditCancelBtn">編集をキャンセル</button>
+        <div class="qi-section-footer">
+          <label class="confirm-row">
+            <input type="checkbox" id="senjouShareCheck">
+            <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
+          </label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="senjouSaveBtn">洗浄専用を記録する</button>
+            <button type="button" class="btn btn-ghost hidden" id="senjouEditCancelBtn">編集をキャンセル</button>
+          </div>
+        </div>
       </div>
 
       <button type="button" class="btn btn-secondary hidden" id="specSaveBtn">まとめて保存する</button>
@@ -2627,11 +2665,11 @@
     var titleHtml = (!opts.hideTitle && m['タイトル']) ? '<strong class="tip-title">' + escapeHtml(m['タイトル']) + '</strong>' : '';
     var contentHtml = opts.hideContent ? '' : '<p>' + escapeHtml(m['内容'] || '') + '</p>';
     div.innerHTML =
-      '<div class="tags"><span class="tag">' + formatDate(m['タイムスタンプ']) + '</span>' + titleHtml + deptTag + rankTag + sharedTag + '</div>' +
+      '<div class="tags"><span class="tags-left"><span class="tag">' + formatDate(m['タイムスタンプ']) + '</span>' + titleHtml + deptTag + rankTag + sharedTag + '</span>' + actionsHtml + '</div>' +
       photoHtml +
       contentHtml +
       barrelHtml +
-      '<div class="meta"><span>投稿：' + escapeHtml(m['投稿者名'] || '') + '</span>' + actionsHtml + '</div>';
+      '<div class="meta"><span>投稿：' + escapeHtml(m['投稿者名'] || '') + '</span></div>';
     if (canEdit) {
       div.querySelector('[data-act="edit"]').addEventListener('click', function () { opts.onEdit(m); });
       div.querySelector('[data-act="delete"]').addEventListener('click', function () { opts.onDelete(m); });
@@ -2689,7 +2727,7 @@
         var categoryLabel = [p['工具種類'] || '', p['工具種類詳細'] || ''].filter(Boolean).join('　');
         // シフトは一番右にする（2026-09-12、ユーザー指摘）。
         var categorySubTags = [p['突切方向'] || '', p['突切刃形'] || '', p['シフト'] || ''].filter(Boolean).join('　');
-        if (categoryLabel) html += '<span class="t category-label">' + escapeHtml(categoryLabel) + '</span>';
+        if (categoryLabel) html += '<span class="category-label">' + escapeHtml(categoryLabel) + '</span>';
         if (categorySubTags) html += '<span class="shift">' + escapeHtml(categorySubTags) + '</span>';
         if (p['詳細情報']) html += '<span class="d">' + escapeHtml(p['詳細情報']) + '</span>';
         var coolantTags = [p['クーラント種別'] || '', p['Mコード'] || ''].filter(Boolean).join('　');
@@ -2758,11 +2796,18 @@
 
       var photosWrap = document.getElementById('ocrReviewPhotos');
       photosWrap.innerHTML = '';
-      (ocrPhotoDataUrls || []).forEach(function (url) {
+      (ocrPhotoDataUrls || []).forEach(function (url, i) {
+        var cell = document.createElement('div');
+        cell.className = 'ocr-review-photo';
         var img = document.createElement('img');
         img.src = url;
-        img.alt = '原本の写真';
-        photosWrap.appendChild(img);
+        img.alt = '原本の写真' + (i + 1);
+        cell.appendChild(img);
+        var badge = document.createElement('span');
+        badge.className = 'ocr-review-photo-badge';
+        badge.textContent = '原本' + (i + 1);
+        cell.appendChild(badge);
+        photosWrap.appendChild(cell);
       });
       document.getElementById('ocrReviewCheck').checked = false;
       banner.classList.remove('hidden');
@@ -4142,8 +4187,9 @@
       '  <div class="dd-group"><div class="section-label sub">大分類</div><div class="chip-row dd-cat-chips">' + buildDefectDetailCatChipsHtml_(category) + '</div></div>' +
       '  <div class="dd-group"><div class="section-label sub">詳細</div><div class="chip-row dd-detail-chips">' + buildDefectDetailDetailChipsHtml_(category, detail) + '</div></div>' +
       '  <div class="dd-footer">' +
+      '    <span style="font-size:0.78rem; font-weight:700; color:var(--ink-soft);">個数</span>' +
       '    <div class="stepper"><button type="button" class="stepper-btn" data-delta="-1">−</button><input type="number" min="0" class="ddQty stepper-input" value="' + (qty || 0) + '"><button type="button" class="stepper-btn" data-delta="1">＋</button></div>' +
-      '    <button type="button" class="defect-row-remove-btn">削除</button>' +
+      '    <button type="button" class="defect-row-remove-btn" aria-label="この不良の種類を削除">✕</button>' +
       '  </div>' +
       '</div>';
   }
