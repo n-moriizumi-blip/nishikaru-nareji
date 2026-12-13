@@ -226,6 +226,11 @@
     background: var(--info); color: #fff; border: 1px solid #1f4670; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow-sm);
     font-size: 0.92rem; font-weight: 700; padding: 14px 16px;
   }
+  /* 2026-12-14：④紙の取込確認の写真を撮る／アルバムから選ぶの2ボタンが、親.fieldのcolumn方向の
+     stretchを引き継いで全幅×縦積みになっていた（inline styleでflex-directionを明示していなかった
+     ため、.fieldのflex-direction:columnがそのまま効いていた）。flex-direction:rowに直した上で、
+     ボタン自体も決まった幅で横並びにする。 */
+  .paper-photo-btn { flex: none; width: 200px; }
   .btn-secondary:disabled { background: var(--surface-2); color: var(--ink-soft); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
   /* 2026-11-14：品質情報記録(⑤)の各専用セクションの保存ボタンは、素の<div>（非flex）の中に
      置かれているためボタン本来の内容幅のまま左寄せで表示されていた（他画面の保存ボタンは
@@ -594,7 +599,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.1</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -766,9 +771,9 @@
         <div id="paperImportMachineOverlay" class="machine-required-overlay hidden">
           <p>⚠ 先に上で機械を選ぶか、＋追加してください</p>
         </div>
-        <div class="field" style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary" id="paperPhotoCameraBtn">📷 写真を撮る</button>
-          <button type="button" class="btn btn-secondary" id="paperPhotoLibraryBtn">🖼 アルバムから選ぶ</button>
+        <div class="field" style="display:flex; flex-direction:row; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary paper-photo-btn" id="paperPhotoCameraBtn">📷 写真を撮る</button>
+          <button type="button" class="btn btn-secondary paper-photo-btn" id="paperPhotoLibraryBtn">🖼 アルバムから選ぶ</button>
           <input type="file" id="paperPhotoCameraInput" accept="image/*" capture="environment" class="hidden">
           <input type="file" id="paperPhotoInput" accept="image/*" multiple class="hidden">
         </div>
