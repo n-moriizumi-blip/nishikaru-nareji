@@ -7,7 +7,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<meta name="theme-color" content="#182333">
+<meta name="theme-color" content="#1c2a3a">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=JetBrains+Mono:wght@500;700&display=swap">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -18,23 +18,27 @@
   :root {
     /* 2026-11-07、検査記録ポータル・勤怠管理ポータルと共通の「紙のポータル」配色に刷新。
        以前の暗い「計測盤スタイル」からの全面リニューアル（ユーザーがWebモックアップで確認・承認済み）。
-       各コンポーネントのCSSはこの変数を参照しているため、ここを差し替えるだけで全画面が再配色される。 */
-    --bg: #f1ede3; --surface: #ffffff; --surface-2: #faf8f2;
-    --ink: #1c2a3a; --ink-soft: #5b6b7a; --line: #d8d0bd;
-    --accent: #b5742a; --accent-soft: #f1e2c9; --accent-ink: #7a4a16;
-    --alert: #b23b3b; --alert-soft: #f8e3e1; --alert-ink: #8a2020;
+       各コンポーネントのCSSはこの変数を参照しているため、ここを差し替えるだけで全画面が再配色される。
+       2026-12-14、デザイン検討用に作ったWebモックアップ（見本）と実機の配色が微妙に違う、との指摘で
+       見本の実際の色（A-*.dc.htmlから抽出した正確な16進値）に揃えた。--rail/--rail-inkは見本が
+       --ink/--bgと同じ値を再利用する設計だったため、ここも同じ値に統一した。 */
+    --bg: #f5f1e6; --surface: #ffffff; --surface-2: #fbf8f1;
+    --ink: #1c2a3a; --ink-soft: #5b6b7a; --line: #e3dac6;
+    --accent: #b5742a; --accent-soft: #f3e4d0; --accent-ink: #a8632a;
+    --alert: #b23a32; --alert-soft: #fbeae7; --alert-ink: #7a2a24;
     --ok: #2f7d5b; --ok-soft: #dcefe4;
     --info: #2f6690; --info-soft: #dce8f2;
     --mustard: #8a6d1f;
     --lavender: #7a5fa8; --lavender-soft: #ece6f5;
     --viewfinder-bg: #0C0B09;
-    --rail: #182333; --rail-ink: #e9e3d2; --rail-dim: #8694a6; --rail-active: #2a3b52;
+    --rail: #1c2a3a; --rail-ink: #f5f1e6; --rail-dim: #aeb9c4; --rail-active: #2a3b52; --rail-border: #13202e;
     --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", -apple-system, "Yu Gothic UI", "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
     /* 2026-11-23、デザイン刷新：保存・実行系ボタンの単色（旧グラデーション#4FB0A6→#348B82の
        代わり）とカードの共通シャドウ・角丸スケールを追加。配色自体は既存トークンを使い回す方針を
-       維持しつつ、グラデーションを廃してフラットな面＋控えめな陰影に揃える。 */
-    --teal: #3f9a8c; --teal-ink: #0D211E;
+       維持しつつ、グラデーションを廃してフラットな面＋控えめな陰影に揃える。
+       2026-12-14、保存・編集系ボタンの緑系(--teal)は相性が悪いとの指摘で廃止し、レールと同じ
+       紺(--rail)地に白系(--rail-ink)文字へ変更（ブランドカラーの再利用で新しい色を増やさない）。 */
     --shadow-sm: 0 1px 2px rgba(28,42,58,.06), 0 1px 1px rgba(28,42,58,.04);
     --shadow-md: 0 4px 14px rgba(28,42,58,.09);
     --radius-card: 12px;
@@ -218,7 +222,7 @@
   .btn:disabled::after { content: "  🔒"; }
   .btn-ghost { background: transparent; color: var(--ink-soft); border: 1px dashed var(--ink-soft); font-weight: 700; font-size: 0.88rem; min-height: 0; padding: 13px 14px; border-radius: 8px; }
   .btn-secondary {
-    background: var(--teal); color: var(--teal-ink); border: 1px solid #2E7971; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--shadow-sm);
+    background: var(--rail); color: var(--rail-ink); border: 1px solid var(--rail-border); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), var(--shadow-sm);
     font-size: 0.92rem; font-weight: 700; padding: 14px 16px;
   }
   .btn-secondary:disabled { background: var(--surface-2); color: var(--ink-soft); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
@@ -226,13 +230,12 @@
      置かれているためボタン本来の内容幅のまま左寄せで表示されていた（他画面の保存ボタンは
      .screen自体がflex列でstretchされ全幅になるため左寄せにならない）。中央寄せの指摘を受け、
      内容幅のまま中央配置にする（margin:autoはflex列内でもstretchを無効化して中央寄せできる）。 */
-  /* 2026-12-13、Webモックアップに合わせ各専用セクションを.cardで囲い、保存ボタン・共有チェックを
-     上の入力欄から区切った1つの footer 行にまとめた（従来は全幅ボタンを縦に積んでいた）。 */
+  /* 2026-12-13、Webモックアップに合わせ各専用セクションを.cardで囲った。2026-12-14、保存ボタンは
+     水平中央揃えにしたいとの指摘で、共有チェックの行とは分け、ボタンだけの行を中央揃えにする。 */
   .qi-section-footer {
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-    margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line);
+    display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px;
+    margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line);
   }
-  .qi-section-footer.end-only { justify-content: flex-end; }
 
   .manual-entry { display: none; flex-direction: column; gap: 10px; }
   .manual-entry.active { display: flex; }
@@ -292,7 +295,9 @@
   .status-note { font-size: 0.82rem; color: var(--ink-soft); text-align: center; }
   #scanStatus { font-size: 1rem; font-weight: 700; color: var(--ink); }
 
-  .recent-chip { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.88rem; padding: 13px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-sm); margin-bottom: 8px; cursor: pointer; }
+  /* 2026-12-13、Webモックアップに合わせ縦積みの行ではなく折り返すピル型チップに変更。 */
+  #recentList { display: flex; flex-wrap: wrap; gap: 10px; }
+  .recent-chip { font-family: var(--font-mono); font-weight: 700; font-size: 0.88rem; padding: 10px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow-sm); cursor: pointer; }
 
   .candidate-select { display: flex; flex-direction: column; gap: 10px; }
   .candidate-select.hidden { display: none; }
@@ -348,10 +353,7 @@
   .field input[type="time"] { color-scheme: light; }
   .photo-drop-hint { font-size: 0.74rem; color: var(--ink-soft); margin: -4px 0 0; }
   .tip-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 14px 15px; }
-  /* 2026-12-13、Webモックアップに合わせ日付・タイトルと編集/削除ボタンを1行にまとめた
-     （従来は編集/削除が一番下の投稿者名の行にあり、見出しと離れていた）。 */
-  .tip-card .tags { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-  .tip-card .tags-left { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .tip-card .tags { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
   .tip-card .tags .tip-title { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
   .tip-card .tag { font-size: 0.72rem; font-family: var(--font-mono); background: var(--surface-2); color: var(--ink-soft); padding: 4px 10px; border-radius: 4px; font-weight: 700; border: 1px solid var(--line); }
   .tip-card p { font-size: 0.9rem; margin: 0 0 8px; line-height: 1.65; white-space: pre-wrap; }
@@ -483,9 +485,11 @@
     font-family: var(--font-mono); font-size: 0.78rem; font-weight: 900; color: #fff;
     background: var(--accent); border-radius: 6px; padding: 2px 7px; overflow-wrap: anywhere;
   }
-  /* オフセットNo.はT番（--accent、アンバー）・正面(--ok緑)・背面(--info青)・注意色(--alert赤)と
-     被らない黄色・マスタード系にする（2026-09-13、ユーザー選択）。 */
-  .tool-view-row .offset-no { color: var(--mustard); font-weight: 400; }
+  /* オフセットNo.はT番バッジ（.t）の中に入れ子で表示される。2026-09-13選択のマスタード系は
+     濃い黄土色のため、2026-12-13にT番バッジへ塗り背景(--accent)を追加した際、同系統の暗い色同士で
+     ほぼ読めなくなっていた（見えない不具合）。バッジの地色（濃いアンバー）の上でもT番本体(白・太字)
+     より控えめに見えつつ判読できるよう、半透明の白に変更。 */
+  .tool-view-row .offset-no { color: rgba(255,255,255,.78); font-weight: 400; }
   /* 工具種類はT番と同じ.tを使うと見分けがつきにくいため、既存の色と被らない薄紫・ラベンダー系に
      分ける（2026-09-13、ユーザー選択）。2026-12-13、.tクラスを外しても塗りのピルで視認性を保つよう
      専用スタイルに変更（従来は.tのアンバー背景とcategory-labelのラベンダー文字が重なり、低コントラ
@@ -581,7 +585,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.26.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.27.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -869,7 +873,7 @@
               </label>
               <div class="memo-compose-actions">
                 <button type="button" class="btn btn-ghost hidden" id="memoEditCancelBtn">編集をキャンセル</button>
-                <button type="button" class="btn btn-secondary" id="memoAddBtn">この内容を記録する</button>
+                <button type="button" class="btn btn-secondary" id="memoAddBtn">この内容を保存する</button>
               </div>
             </div>
           </div>
@@ -946,7 +950,7 @@
           <label>ゲージの種類（自由入力）</label>
           <input type="text" id="gaugeDetailInput" placeholder="例：限界ピンゲージ φ8.0">
         </div>
-        <div class="qi-section-footer end-only">
+        <div class="qi-section-footer">
           <button type="button" class="btn btn-secondary" id="specSeisanSaveBtn">生産管理専用を保存する</button>
         </div>
       </div>
@@ -979,7 +983,7 @@
           <div class="status-note" id="shukkaPhotoUploadStatus"></div>
           <input type="file" id="shukkaPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
-        <div class="qi-section-footer end-only">
+        <div class="qi-section-footer">
           <button type="button" class="btn btn-secondary" id="specShukkaSaveBtn">出荷（梱包・その他）を保存する</button>
         </div>
       </div>
@@ -1008,15 +1012,13 @@
           <div class="status-note" id="shiagePhotoUploadStatus"></div>
           <input type="file" id="shiagePhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
+        <label class="confirm-row">
+          <input type="checkbox" id="shiageShareCheck">
+          <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
+        </label>
         <div class="qi-section-footer">
-          <label class="confirm-row">
-            <input type="checkbox" id="shiageShareCheck">
-            <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
-          </label>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary" id="shiageSaveBtn">仕上専用を記録する</button>
-            <button type="button" class="btn btn-ghost hidden" id="shiageEditCancelBtn">編集をキャンセル</button>
-          </div>
+          <button type="button" class="btn btn-secondary" id="shiageSaveBtn">仕上専用を保存する</button>
+          <button type="button" class="btn btn-ghost hidden" id="shiageEditCancelBtn">編集をキャンセル</button>
         </div>
       </div>
 
@@ -1074,15 +1076,13 @@
           <div class="status-note" id="senjouPhotoUploadStatus"></div>
           <input type="file" id="senjouPhotoInput" accept="image/*,application/pdf" multiple class="hidden">
         </div>
+        <label class="confirm-row">
+          <input type="checkbox" id="senjouShareCheck">
+          <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
+        </label>
         <div class="qi-section-footer">
-          <label class="confirm-row">
-            <input type="checkbox" id="senjouShareCheck">
-            <span>他部署にも共有する（過去情報表示の過去トラに表示され、全員が確認必須になります）</span>
-          </label>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary" id="senjouSaveBtn">洗浄専用を記録する</button>
-            <button type="button" class="btn btn-ghost hidden" id="senjouEditCancelBtn">編集をキャンセル</button>
-          </div>
+          <button type="button" class="btn btn-secondary" id="senjouSaveBtn">洗浄専用を保存する</button>
+          <button type="button" class="btn btn-ghost hidden" id="senjouEditCancelBtn">編集をキャンセル</button>
         </div>
       </div>
 
@@ -1138,7 +1138,7 @@
         <textarea id="defectNoteInput" placeholder="状況・対応など自由に記入"></textarea>
       </div>
 
-      <button type="button" class="btn btn-secondary" id="defectSaveBtn">送信する</button>
+      <button type="button" class="btn btn-secondary" id="defectSaveBtn">保存する</button>
       <div class="status-note" id="defectStatus"></div>
 
       <div class="section-label">過去の入力履歴（この図番）</div>
@@ -2665,11 +2665,11 @@
     var titleHtml = (!opts.hideTitle && m['タイトル']) ? '<strong class="tip-title">' + escapeHtml(m['タイトル']) + '</strong>' : '';
     var contentHtml = opts.hideContent ? '' : '<p>' + escapeHtml(m['内容'] || '') + '</p>';
     div.innerHTML =
-      '<div class="tags"><span class="tags-left"><span class="tag">' + formatDate(m['タイムスタンプ']) + '</span>' + titleHtml + deptTag + rankTag + sharedTag + '</span>' + actionsHtml + '</div>' +
+      '<div class="tags"><span class="tag">' + formatDate(m['タイムスタンプ']) + '</span>' + titleHtml + deptTag + rankTag + sharedTag + '</div>' +
       photoHtml +
       contentHtml +
       barrelHtml +
-      '<div class="meta"><span>投稿：' + escapeHtml(m['投稿者名'] || '') + '</span></div>';
+      '<div class="meta"><span>投稿：' + escapeHtml(m['投稿者名'] || '') + '</span>' + actionsHtml + '</div>';
     if (canEdit) {
       div.querySelector('[data-act="edit"]').addEventListener('click', function () { opts.onEdit(m); });
       div.querySelector('[data-act="delete"]').addEventListener('click', function () { opts.onDelete(m); });
@@ -2860,7 +2860,7 @@
     memoPhotoMgr.reset();
     memoFormEl_('memoShareCheck').checked = false;
     memoFormEl_('memoEditCancelBtn').classList.add('hidden');
-    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoAddBtn').textContent = 'この内容を保存する';
     renderMemoEditList();
   }
 
@@ -3373,7 +3373,7 @@
     memoPhotoMgr.setFromField(m['写真URL'] || '');
     memoFormEl_('memoComposeHead').textContent =
       '✏️ 編集中：' + formatDate(m['タイムスタンプ']) + '　' + (m['タイトル'] || '（無題）');
-    memoFormEl_('memoAddBtn').textContent = 'この内容で更新する';
+    memoFormEl_('memoAddBtn').textContent = 'この内容を更新する';
     memoFormEl_('memoEditCancelBtn').classList.remove('hidden');
     renderMemoEditList();
   }
@@ -3387,7 +3387,7 @@
     memoFormEl_('memoShareCheck').checked = false;
     memoPhotoMgr.reset();
     memoFormEl_('memoComposeHead').textContent = '📝 新しい記録を追加';
-    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoAddBtn').textContent = 'この内容を保存する';
     memoFormEl_('memoEditCancelBtn').classList.remove('hidden');
     renderMemoEditList();
   }
@@ -3399,7 +3399,7 @@
     memoFormEl_('toolMemoNew').value = '';
     memoFormEl_('memoShareCheck').checked = false;
     memoPhotoMgr.reset();
-    memoFormEl_('memoAddBtn').textContent = 'この内容を記録する';
+    memoFormEl_('memoAddBtn').textContent = 'この内容を保存する';
     memoFormEl_('memoEditCancelBtn').classList.add('hidden');
     renderMemoEditList();
   }
@@ -3993,7 +3993,7 @@
     document.getElementById('shiageContentInput').value = row['内容'] || '';
     document.getElementById('shiageShareCheck').checked = row['共有フラグ'] === true;
     shiagePhotoMgr.setFromField(row['写真URL'] || '');
-    document.getElementById('shiageSaveBtn').textContent = 'この内容で更新する';
+    document.getElementById('shiageSaveBtn').textContent = 'この内容を更新する';
     document.getElementById('shiageEditCancelBtn').classList.remove('hidden');
   }
 
@@ -4002,7 +4002,7 @@
     document.getElementById('shiageContentInput').value = '';
     document.getElementById('shiageShareCheck').checked = false;
     shiagePhotoMgr.reset();
-    document.getElementById('shiageSaveBtn').textContent = '仕上専用を記録する';
+    document.getElementById('shiageSaveBtn').textContent = '仕上専用を保存する';
     document.getElementById('shiageEditCancelBtn').classList.add('hidden');
   }
   document.getElementById('shiageEditCancelBtn').addEventListener('click', cancelEditShiageLog);
@@ -4089,7 +4089,7 @@
     document.getElementById('senjouTimeInput').value = minutesLabelToTimeValue_(row['バレル時間']);
     setChipValue('senjouWire', row['バレルワイヤー'] || '');
     senjouPhotoMgr.setFromField(row['写真URL'] || '');
-    document.getElementById('senjouSaveBtn').textContent = 'この内容で更新する';
+    document.getElementById('senjouSaveBtn').textContent = 'この内容を更新する';
     document.getElementById('senjouEditCancelBtn').classList.remove('hidden');
   }
 
@@ -4103,7 +4103,7 @@
     document.getElementById('senjouTimeInput').value = '';
     setChipValue('senjouWire', '');
     senjouPhotoMgr.reset();
-    document.getElementById('senjouSaveBtn').textContent = '洗浄専用を記録する';
+    document.getElementById('senjouSaveBtn').textContent = '洗浄専用を保存する';
     document.getElementById('senjouEditCancelBtn').classList.add('hidden');
   }
   document.getElementById('senjouEditCancelBtn').addEventListener('click', cancelEditSenjouLog);
@@ -4317,7 +4317,7 @@
       if (details.length === 0) addDefectDetailRow_('', '', 0);
       else details.forEach(function (d) { addDefectDetailRow_(d.category, d.detail, d.qty); });
       recalcDefectTotal_();
-      statusEl.textContent = 'この図番・この日付の入力が既にあります（前回の内容を表示中。送信すると上書きされます）';
+      statusEl.textContent = 'この図番・この日付の入力が既にあります（前回の内容を表示中。保存すると上書きされます）';
     } else {
       statusEl.textContent = '';
     }
