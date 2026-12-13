@@ -506,20 +506,28 @@
     font-family: inherit; border: 1px dashed var(--ink-soft); background: transparent; border-radius: 4px; padding: 9px; font-size: 0.78rem; font-weight: 700; color: var(--ink-soft); cursor: pointer;
   }
   .defect-detail-row {
-    display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px;
-    padding: 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface);
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px;
+    padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-sm);
   }
-  .defect-detail-row .mini-field { flex: 1 1 140px; }
-  .defect-detail-row select {
-    font-family: inherit; font-size: 0.86rem; padding: 10px 11px;
-    border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  }
-  .defect-detail-row select.is-placeholder { color: var(--ink-soft); }
-  .defect-detail-row input[type="number"] { width: 100%; }
+  .dd-group .chip-row { margin-top: 2px; }
+  .dd-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
   .defect-row-remove-btn {
-    font-family: inherit; border: 1px solid var(--alert); background: transparent; border-radius: 4px;
-    padding: 10px 12px; font-size: 0.8rem; font-weight: 700; color: var(--alert); cursor: pointer;
+    font-family: inherit; border: 1px solid var(--alert); background: transparent; border-radius: 999px;
+    padding: 8px 14px; font-size: 0.8rem; font-weight: 700; color: var(--alert); cursor: pointer;
   }
+  /* 良品数・寸法出しした数・不良明細の個数で共通して使うステッパー（±ボタン付き数値入力、2026-12-13追加）。
+     既存のnumber inputをそのままステッパーの表示部に使うことで、値の読み書きコード側は無改修で済む。 */
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+  .stepper-btn {
+    width: 34px; height: 36px; flex: none; border: none; background: var(--surface-2); color: var(--accent-ink);
+    font-weight: 900; font-size: 1rem; line-height: 1; cursor: pointer;
+  }
+  .stepper-btn:hover { background: var(--accent-soft); }
+  .stepper-input {
+    width: 56px; text-align: center; border: none; background: transparent; font-family: inherit;
+    font-size: 0.95rem; font-weight: 700; color: var(--ink); -moz-appearance: textfield;
+  }
+  .stepper-input::-webkit-outer-spin-button, .stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 </style>
 </head>
 <body>
@@ -528,7 +536,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.23.1</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.24.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -1037,12 +1045,24 @@
       <datalist id="defectMaterialList"></datalist>
 
       <div class="mini-grid">
-        <div class="mini-field"><label>良品数</label><input type="number" min="0" id="defectGoodQtyInput" value="0"></div>
+        <div class="mini-field"><label>良品数</label>
+          <div class="stepper">
+            <button type="button" class="stepper-btn form-stepper-btn" data-target="defectGoodQtyInput" data-delta="-1">−</button>
+            <input type="number" min="0" id="defectGoodQtyInput" value="0" class="stepper-input">
+            <button type="button" class="stepper-btn form-stepper-btn" data-target="defectGoodQtyInput" data-delta="1">＋</button>
+          </div>
+        </div>
         <div class="mini-field"><label>不良数計（自動計算）</label><input type="text" id="defectTotalQtyDisplay" disabled value="0"></div>
       </div>
 
       <div class="section-label">不良明細（種類ごとに追加してください）</div>
-      <div class="mini-field" style="max-width:180px;"><label>寸法出しした数</label><input type="number" min="0" id="defectDimensionQtyInput" value="0"></div>
+      <div class="mini-field" style="max-width:180px;"><label>寸法出しした数</label>
+        <div class="stepper">
+          <button type="button" class="stepper-btn form-stepper-btn" data-target="defectDimensionQtyInput" data-delta="-1">−</button>
+          <input type="number" min="0" id="defectDimensionQtyInput" value="0" class="stepper-input">
+          <button type="button" class="stepper-btn form-stepper-btn" data-target="defectDimensionQtyInput" data-delta="1">＋</button>
+        </div>
+      </div>
       <div id="defectDetailRows"></div>
       <button type="button" class="dashed-add-btn" id="defectAddRowBtn">＋ 不良の種類を追加</button>
 
@@ -4067,49 +4087,82 @@
   };
   var DEFECT_CATEGORY_LIST = Object.keys(DEFECT_CATEGORY_MAP);
 
-  function buildDefectDetailRowHtml_(category, detail, qty) {
-    var catOptions = '<option value="">大分類</option>' + DEFECT_CATEGORY_LIST.map(function (c) {
-      return '<option value="' + escapeHtml(c) + '"' + (c === category ? ' selected' : '') + '>' + escapeHtml(c) + '</option>';
+  // 大分類・詳細は2026-12-13にselectからチップ選択式へ変更（大分類を選ぶと詳細の中身が
+  // 連動して切り替わる見た目にしたいというユーザー要望）。値そのものは引き続きhidden input
+  // （.ddCategory/.ddDetail）に保持しており、送信・読み込み側のquerySelector('.ddCategory').value
+  // 等のコードは無改修で動く（チップはこのhidden inputを書き換えるだけ）。
+  function buildDefectDetailCatChipsHtml_(category) {
+    return DEFECT_CATEGORY_LIST.map(function (c) {
+      return '<button type="button" class="chip dd-cat-chip" data-value="' + escapeHtml(c) + '" aria-pressed="' + (c === category ? 'true' : 'false') + '">' + escapeHtml(c) + '</button>';
     }).join('');
+  }
+
+  function buildDefectDetailDetailChipsHtml_(category, detail) {
     var detailList = DEFECT_CATEGORY_MAP[category] || [];
-    var detailOptions = '<option value="">詳細</option>' + detailList.map(function (d) {
-      return '<option value="' + escapeHtml(d) + '"' + (d === detail ? ' selected' : '') + '>' + escapeHtml(d) + '</option>';
+    if (detailList.length === 0) return '<span class="status-note">先に大分類を選んでください</span>';
+    return detailList.map(function (d) {
+      return '<button type="button" class="chip dd-detail-chip" data-value="' + escapeHtml(d) + '" aria-pressed="' + (d === detail ? 'true' : 'false') + '">' + escapeHtml(d) + '</button>';
     }).join('');
+  }
+
+  function buildDefectDetailRowHtml_(category, detail, qty) {
     return '' +
       '<div class="defect-detail-row">' +
-      '  <div class="mini-field"><label>大分類</label><select class="ddCategory' + (category ? '' : ' is-placeholder') + '">' + catOptions + '</select></div>' +
-      '  <div class="mini-field"><label>詳細</label><select class="ddDetail' + (detail ? '' : ' is-placeholder') + '">' + detailOptions + '</select></div>' +
-      '  <div class="mini-field" style="flex:0 0 90px;"><label>数量</label><input type="number" min="0" class="ddQty" value="' + (qty || 0) + '"></div>' +
-      '  <button type="button" class="defect-row-remove-btn">削除</button>' +
+      '  <input type="hidden" class="ddCategory" value="' + escapeHtml(category || '') + '">' +
+      '  <input type="hidden" class="ddDetail" value="' + escapeHtml(detail || '') + '">' +
+      '  <div class="dd-group"><div class="section-label sub">大分類</div><div class="chip-row dd-cat-chips">' + buildDefectDetailCatChipsHtml_(category) + '</div></div>' +
+      '  <div class="dd-group"><div class="section-label sub">詳細</div><div class="chip-row dd-detail-chips">' + buildDefectDetailDetailChipsHtml_(category, detail) + '</div></div>' +
+      '  <div class="dd-footer">' +
+      '    <div class="stepper"><button type="button" class="stepper-btn" data-delta="-1">−</button><input type="number" min="0" class="ddQty stepper-input" value="' + (qty || 0) + '"><button type="button" class="stepper-btn" data-delta="1">＋</button></div>' +
+      '    <button type="button" class="defect-row-remove-btn">削除</button>' +
+      '  </div>' +
       '</div>';
   }
 
-  // 大分類・詳細のselectは未選択の間プレースホルダー文字（「大分類」「詳細」自体）が
-  // 表示されるため、他の入力欄のプレースホルダーと同じ薄い色にする（2026-09-22、
-  // 「選んだときの字は今のままでよい」との指摘を受けてselect自体ではなくis-placeholderで判定）。
-  function updateDefectSelectPlaceholder_(selectEl) {
-    selectEl.classList.toggle('is-placeholder', selectEl.value === '');
-  }
-
   function wireDefectDetailRow_(rowEl) {
-    var catSelect = rowEl.querySelector('.ddCategory');
-    var detailSelect = rowEl.querySelector('.ddDetail');
+    var catInput = rowEl.querySelector('.ddCategory');
+    var detailInput = rowEl.querySelector('.ddDetail');
     var qtyInput = rowEl.querySelector('.ddQty');
     var removeBtn = rowEl.querySelector('.defect-row-remove-btn');
-    catSelect.addEventListener('change', function () {
-      var list = DEFECT_CATEGORY_MAP[catSelect.value] || [];
-      detailSelect.innerHTML = '<option value="">詳細</option>' + list.map(function (d) {
-        return '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>';
-      }).join('');
-      updateDefectSelectPlaceholder_(catSelect);
-      updateDefectSelectPlaceholder_(detailSelect);
+
+    function wireDetailChips() {
+      rowEl.querySelectorAll('.dd-detail-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          rowEl.querySelectorAll('.dd-detail-chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+          chip.setAttribute('aria-pressed', 'true');
+          detailInput.value = chip.dataset.value;
+        });
+      });
+    }
+
+    function wireCatChips() {
+      rowEl.querySelectorAll('.dd-cat-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          rowEl.querySelectorAll('.dd-cat-chip').forEach(function (c) { c.setAttribute('aria-pressed', 'false'); });
+          chip.setAttribute('aria-pressed', 'true');
+          catInput.value = chip.dataset.value;
+          detailInput.value = '';
+          rowEl.querySelector('.dd-detail-chips').innerHTML = buildDefectDetailDetailChipsHtml_(catInput.value, '');
+          wireDetailChips();
+        });
+      });
+    }
+
+    rowEl.querySelectorAll('.stepper-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var delta = parseInt(btn.dataset.delta, 10);
+        qtyInput.value = Math.max(0, (parseInt(qtyInput.value, 10) || 0) + delta);
+        recalcDefectTotal_();
+      });
     });
-    detailSelect.addEventListener('change', function () { updateDefectSelectPlaceholder_(detailSelect); });
     qtyInput.addEventListener('input', recalcDefectTotal_);
     removeBtn.addEventListener('click', function () {
       rowEl.remove();
       recalcDefectTotal_();
     });
+
+    wireCatChips();
+    wireDetailChips();
   }
 
   function addDefectDetailRow_(category, detail, qty) {
@@ -4131,6 +4184,16 @@
 
   document.getElementById('defectAddRowBtn').addEventListener('click', function () {
     addDefectDetailRow_('', '', 0);
+  });
+
+  // 良品数・寸法出しした数のステッパー（2026-12-13追加）。対象のnumber input自体を直接
+  // 書き換えるだけなので、他の読み書きコード（resetDefectFormFieldsExceptDate_等）は無改修で動く。
+  document.querySelectorAll('.form-stepper-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = document.getElementById(btn.dataset.target);
+      var delta = parseInt(btn.dataset.delta, 10);
+      target.value = Math.max(0, (parseInt(target.value, 10) || 0) + delta);
+    });
   });
 
   // 機械名・機番・材種名は、QRスキャン時に製造番号から「進捗状況照会」を検索して取れた値を
