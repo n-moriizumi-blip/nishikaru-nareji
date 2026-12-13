@@ -128,15 +128,18 @@
   }
   .scroll-fab:active { background: var(--accent-soft); }
 
-  /* 独自の「引っ張って更新」インジケーター（2026-11-23追加）。JS側で引っ張った距離に応じて
-     translateYを直接書き換える（閾値に達すると.readyが付き色・文言が変わる）。 */
+  /* 独自の「引っ張って更新」インジケーター（2026-11-23追加、2026-12-15に見た目をシンプルな
+     回転矢印のスピナー風に変更）。帯＋文言のカスタム表示をやめ、ブラウザ標準の引っ張って
+     更新に近い、丸いアイコンが引っ張った分だけ回転しながら現れる見た目にした。
+     JS側で引っ張った距離に応じてtranslate/rotateを直接書き換える。 */
   .pull-indicator {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 55; height: 44px;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    background: var(--rail); color: var(--rail-ink); font-size: 0.82rem; font-weight: 700;
-    transform: translateY(-44px); pointer-events: none;
+    position: fixed; top: 10px; left: 50%; z-index: 55; width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center; border-radius: 50%;
+    background: var(--surface); color: var(--ink-soft); box-shadow: var(--shadow-md);
+    font-size: 1.15rem; opacity: 0; pointer-events: none;
+    transform: translate(-50%, -60px) rotate(0deg);
   }
-  .pull-indicator.ready { background: var(--accent); color: #fff; }
+  .pull-indicator.ready { color: var(--accent); }
 
   /* ==== 画面共通の見出し（2026-11-08追加、全画面で統一） ==== */
   .pagehead { flex: none; }
@@ -599,7 +602,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.2</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.3</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -1171,7 +1174,7 @@
 
 <!-- 独自の「引っ張って更新」インジケーター（2026-11-23追加）。ブラウザ標準のジェスチャーは
      引っ張る量を調整できず誤動作しやすいため、mainの先頭でだけ反応する独自実装に置き換える。 -->
-<div class="pull-indicator" id="pullIndicator"><span id="pullIndicatorIcon">↓</span><span id="pullIndicatorLabel">引っ張って更新</span></div>
+<div class="pull-indicator" id="pullIndicator">↓</div>
 
 <script>
   // ==== 設定 ====
@@ -1255,16 +1258,16 @@
   // 反応する独自実装に置き換える（main自体はoverscroll-behavior-y:containでブラウザ標準の
   // ジェスチャーへは伝わらないようにしてある）。PULL_REFRESH_THRESHOLDを標準よりかなり長めに
   // 取ることで、誤って更新してしまうことを防ぐ。
-  var PULL_REFRESH_THRESHOLD = 300; // この距離(px)を超えてから指を離すとリロードする（2026-11-23、110→160。2026-12-15、誤動作しにくいようさらに160→300に延長）
+  var PULL_REFRESH_THRESHOLD = 450; // この距離(px)を超えてから指を離すとリロードする（2026-11-23、110→160。2026-12-15、160→300→450にさらに延長）
   var pullStartY = null;
   var pullActive = false;
   var pullIndicatorEl = document.getElementById('pullIndicator');
-  var pullIndicatorIcon = document.getElementById('pullIndicatorIcon');
-  var pullIndicatorLabel = document.getElementById('pullIndicatorLabel');
+  var PULL_INDICATOR_HIDE_Y = -60, PULL_INDICATOR_SHOW_Y = 0; // 隠れている位置→引っ張りきった位置(px)
 
   function resetPullIndicator_() {
-    pullIndicatorEl.style.transition = 'transform .2s ease-out';
-    pullIndicatorEl.style.transform = 'translateY(-44px)';
+    pullIndicatorEl.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+    pullIndicatorEl.style.transform = 'translate(-50%, ' + PULL_INDICATOR_HIDE_Y + 'px) rotate(0deg)';
+    pullIndicatorEl.style.opacity = '0';
     pullIndicatorEl.classList.remove('ready');
   }
 
@@ -1286,12 +1289,11 @@
     pullActive = true;
     e.preventDefault(); // 引っ張り中はブラウザ既定のラバーバンド等を止める
     var progress = Math.min(1, dy / PULL_REFRESH_THRESHOLD);
+    var y = PULL_INDICATOR_HIDE_Y + (PULL_INDICATOR_SHOW_Y - PULL_INDICATOR_HIDE_Y) * progress;
     pullIndicatorEl.style.transition = 'none';
-    pullIndicatorEl.style.transform = 'translateY(' + (-44 + 44 * progress) + 'px)';
-    var ready = dy >= PULL_REFRESH_THRESHOLD;
-    pullIndicatorEl.classList.toggle('ready', ready);
-    pullIndicatorIcon.textContent = ready ? '↑' : '↓';
-    pullIndicatorLabel.textContent = ready ? '離すと更新します' : '引っ張って更新';
+    pullIndicatorEl.style.transform = 'translate(-50%, ' + y + 'px) rotate(' + (progress * 180) + 'deg)';
+    pullIndicatorEl.style.opacity = String(Math.min(1, progress * 1.4));
+    pullIndicatorEl.classList.toggle('ready', dy >= PULL_REFRESH_THRESHOLD);
   }, { passive: false });
 
   ['touchend', 'touchcancel'].forEach(function (evt) {
