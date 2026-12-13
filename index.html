@@ -31,14 +31,15 @@
     --mustard: #8a6d1f;
     --lavender: #7a5fa8; --lavender-soft: #ece6f5;
     --viewfinder-bg: #0C0B09;
-    --rail: #1c2a3a; --rail-ink: #f5f1e6; --rail-dim: #aeb9c4; --rail-active: #2a3b52; --rail-border: #13202e;
+    --rail: #1c2a3a; --rail-ink: #f5f1e6; --rail-dim: #aeb9c4; --rail-active: #2a3b52;
     --font-ui: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", -apple-system, "Yu Gothic UI", "Segoe UI", sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Roboto Mono", Consolas, monospace;
     /* 2026-11-23、デザイン刷新：保存・実行系ボタンの単色（旧グラデーション#4FB0A6→#348B82の
        代わり）とカードの共通シャドウ・角丸スケールを追加。配色自体は既存トークンを使い回す方針を
        維持しつつ、グラデーションを廃してフラットな面＋控えめな陰影に揃える。
-       2026-12-14、保存・編集系ボタンの緑系(--teal)は相性が悪いとの指摘で廃止し、レールと同じ
-       紺(--rail)地に白系(--rail-ink)文字へ変更（ブランドカラーの再利用で新しい色を増やさない）。 */
+       2026-12-14、保存・編集系ボタンの緑系(--teal)は相性が悪いとの指摘で一度レールと同じ紺にしたが、
+       見出し（.section-label、同じ紺地）と区別がつかなくなったため撤回。既存の--info（青、③の
+       背面バッジで使用）を再利用し、見出しの紺・アクセントの琥珀色のどちらとも被らない色にした。 */
     --shadow-sm: 0 1px 2px rgba(28,42,58,.06), 0 1px 1px rgba(28,42,58,.04);
     --shadow-md: 0 4px 14px rgba(28,42,58,.09);
     --radius-card: 12px;
@@ -222,7 +223,7 @@
   .btn:disabled::after { content: "  🔒"; }
   .btn-ghost { background: transparent; color: var(--ink-soft); border: 1px dashed var(--ink-soft); font-weight: 700; font-size: 0.88rem; min-height: 0; padding: 13px 14px; border-radius: 8px; }
   .btn-secondary {
-    background: var(--rail); color: var(--rail-ink); border: 1px solid var(--rail-border); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), var(--shadow-sm);
+    background: var(--info); color: #fff; border: 1px solid #1f4670; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), var(--shadow-sm);
     font-size: 0.92rem; font-weight: 700; padding: 14px 16px;
   }
   .btn-secondary:disabled { background: var(--surface-2); color: var(--ink-soft); border-color: var(--line); box-shadow: none; cursor: not-allowed; }
@@ -241,7 +242,7 @@
   .manual-entry.active { display: flex; }
   .manual-entry input {
     font-family: var(--font-mono); font-size: 1rem; padding: 14px; border-radius: 4px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
   }
 
   .zuban-header { font-family: var(--font-mono); font-weight: 900; color: var(--accent-ink); font-size: 1.15rem; }
@@ -316,16 +317,18 @@
   .mini-field label { font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); }
   .mini-field input, .mini-field textarea {
     font-family: inherit; font-size: 0.86rem; padding: 10px 11px;
-    border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
   }
-  .mini-field textarea { resize: vertical; min-height: 60px; }
+  .mini-field textarea { resize: none; min-height: 60px; field-sizing: content; overflow: hidden; }
   .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
   /* 2026-11-23、デザイン刷新：選択チップはピル形に、選択中は軽く浮かせて選ばれている感を出す。 */
   .chip {
     font-family: inherit; font-size: 0.88rem; font-weight: 700; padding: 12px 18px;
     border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer;
   }
-  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #241A0C; box-shadow: var(--shadow-sm); }
+  /* 2026-12-14、選択中チップ等の文字を白にしたいとの要望で、背景も--accentより濃い--accent-inkに
+     変更しコントラストを確保（白#fffに対し約4.7:1、WCAG AA相当）。 */
+  .chip[aria-pressed="true"] { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; box-shadow: var(--shadow-sm); }
   /* ツール配置1行内の主軸・取付方式・Y軸位置（2026-09-05追加）。.chipより小さく、行内に収まるようにする。 */
   .mini-chip-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
   .mini-chip-group .mini-chip-label { font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); margin-right: 2px; }
@@ -333,22 +336,28 @@
     font-family: inherit; font-size: 0.76rem; font-weight: 700; padding: 6px 11px;
     border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer;
   }
-  .mini-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #241A0C; }
+  .mini-chip[aria-pressed="true"] { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; }
   .dept-btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .dept-btn {
     font-family: inherit; font-size: 0.86rem; font-weight: 700; padding: 10px 16px;
     border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-soft); cursor: pointer;
   }
-  .dept-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #241A0C; box-shadow: var(--shadow-sm); }
+  .dept-btn[aria-pressed="true"] { background: var(--accent-ink); border-color: var(--accent-ink); color: #fff; box-shadow: var(--shadow-sm); }
+  /* 2026-12-14、入力欄が小さく枠内スクロールが必要になっていたとの指摘を受け、内容量に応じて
+     自動で高さが伸びるようにする。field-sizing:content対応ブラウザはCSSだけで伸びるが、
+     非対応環境向けにJS側（autoGrowTextarea_、input/focusinで発火）でも同じことを行う。 */
   textarea {
     font-family: inherit; font-size: 0.94rem; padding: 14px; border-radius: 4px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: none; min-height: 100px; line-height: 1.65;
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); resize: none; min-height: 100px; line-height: 1.65;
+    field-sizing: content; overflow: hidden;
   }
   /* .field直下の自由入力（キーエンス測定プログラム名・洗浄専用のメディア/周波数/時間等）に
-     スタイルが無く、ブラウザ既定の白背景で浮いて見えていたため統一する（2026-09-07修正）。 */
+     スタイルが無く、ブラウザ既定の白背景で浮いて見えていたため統一する（2026-09-07修正）。
+     2026-12-14、記入欄の背景を白いカードと同じ--surfaceにしていたため枠の区別がつかない
+     との指摘を受け、カードよりわずかに濃い--surface-2に変更（全画面共通の入力欄に適用）。 */
   .field input[type="text"], .field input[type="time"] {
     font-family: inherit; font-size: 0.94rem; padding: 14px; border-radius: 4px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
   }
   .field input[type="time"] { color-scheme: light; }
   .photo-drop-hint { font-size: 0.74rem; color: var(--ink-soft); margin: -4px 0 0; }
@@ -424,7 +433,7 @@
     border: 2px solid var(--accent); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow-sm);
   }
   .memo-compose-form textarea { min-height: 150px; font-size: 0.9rem; }
-  .memo-compose-form input[type="text"] { font-family: inherit; font-size: 0.9rem; padding: 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .memo-compose-form input[type="text"] { font-family: inherit; font-size: 0.9rem; padding: 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
   .memo-compose-head { font-weight: 900; color: var(--accent-ink); font-size: 0.86rem; }
   /* 保存・キャンセルを右寄せの小さいボタンに（2026-12-11、幅いっぱいの帯2段をやめた）。
      .memo-compose-form自体が縦のflex列のため、このactions行に入れた.btnは幅を自動的に
@@ -529,7 +538,7 @@
   .tool-edit-row .row-line { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
   .tool-edit-row .row-line input, .tool-edit-row .row-line select {
     min-width: 0; font-family: inherit; font-size: 0.82rem; padding: 8px 7px;
-    border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
   }
   .tool-edit-row input::placeholder { color: var(--ink-soft); opacity: 1; }
   .tool-edit-row .tnum {
@@ -544,7 +553,7 @@
   .tool-edit-row .rsubcategory { flex: 1 1 100%; }
   .tool-edit-row .rdetail, .tool-edit-row .rmcode {
     width: 100%; min-width: 0; font-family: inherit; font-size: 0.84rem; padding: 8px 8px;
-    border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
   }
   .tool-edit-row .row-remove {
     flex: none; width: 26px; height: 26px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font-size: 0.82rem; cursor: pointer; border-radius: 4px;
@@ -585,7 +594,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.27.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.28.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -748,7 +757,7 @@
         <div class="section-label sub">機械名（この紙のレイアウトはどの機械のものか）</div>
         <div class="dept-btn-row" id="paperMachineBtnRow"></div>
         <div id="paperMachineAddRow" class="hidden" style="display:flex; gap:8px; margin-top:6px;">
-          <input type="text" id="newPaperMachineInput" list="machineNameList" placeholder="機械名（例：A20 No.88）" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface); color:var(--ink);">
+          <input type="text" id="newPaperMachineInput" list="machineNameList" placeholder="機械名（例：A20 No.88）" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);">
           <button type="button" class="btn btn-secondary" id="newPaperMachineConfirmBtn">作成</button>
         </div>
       </div>
@@ -791,15 +800,15 @@
           <button type="button" class="btn btn-ghost hidden" id="deleteMachineBtn" style="margin-top:6px; padding:8px 12px; font-size:0.8rem; min-height:auto; color:var(--alert); border-color:var(--alert);">🗑 選択中の機械を削除</button>
         </div>
         <div id="machineRenameRow" class="hidden" style="display:flex; gap:8px; margin-top:6px; margin-bottom:6px;">
-          <input type="text" id="renameMachineInput" list="machineNameList" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface); color:var(--ink);">
+          <input type="text" id="renameMachineInput" list="machineNameList" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);">
           <button type="button" class="btn btn-secondary" id="renameMachineConfirmBtn">変更する</button>
         </div>
         <div id="machineCopyRow" class="hidden" style="display:flex; gap:8px; margin-top:6px; margin-bottom:6px;">
-          <input type="text" id="copyMachineInput" list="machineNameList" placeholder="新しい機械名" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface); color:var(--ink);">
+          <input type="text" id="copyMachineInput" list="machineNameList" placeholder="新しい機械名" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);">
           <button type="button" class="btn btn-secondary" id="copyMachineConfirmBtn">コピー作成</button>
         </div>
         <div id="machineAddRow" class="hidden" style="display:flex; gap:8px; margin-top:6px; margin-bottom:14px;">
-          <input type="text" id="newMachineInput" list="machineNameList" placeholder="機械名（例：A20）" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface); color:var(--ink);">
+          <input type="text" id="newMachineInput" list="machineNameList" placeholder="機械名（例：A20）" style="flex:1; min-width:0; font-family:inherit; font-size:0.86rem; padding:10px; border-radius:4px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink);">
           <button type="button" class="btn btn-secondary" id="newMachineConfirmBtn">作成</button>
         </div>
         <datalist id="machineNameList"></datalist>
@@ -845,9 +854,9 @@
               <div class="memo-compose-head" id="memoComposeHead">📝 新しい記録を追加</div>
               <input type="text" id="toolMemoTitleNew" placeholder="タイトル（任意）">
               <textarea id="toolMemoNew" placeholder="新しく記録する内容（日付は自動で付きます）"></textarea>
-              <div style="display:flex; gap:8px;">
-                <button type="button" class="btn btn-ghost" id="memoOcrCameraBtn" style="flex:1;">📝 写真を撮って文字起こし</button>
-                <button type="button" class="btn btn-ghost" id="memoOcrLibraryBtn" style="flex:1;">📝 アルバムから文字起こし</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost" id="memoOcrCameraBtn">📝 写真を撮って文字起こし</button>
+                <button type="button" class="btn btn-ghost" id="memoOcrLibraryBtn">📝 アルバムから文字起こし</button>
               </div>
               <input type="file" id="memoOcrCameraInput" accept="image/*" capture="environment" multiple class="hidden">
               <input type="file" id="memoOcrLibraryInput" accept="image/*" multiple class="hidden">
@@ -1190,7 +1199,29 @@
     // そのまま残ってしまう（新しい画面がいきなり下の方から表示される）。切り替えるたびに先頭に戻す。
     window.scrollTo(0, 0);
     updateScrollFabVisibility_();
+    autoGrowAllTextareas_();
   }
+
+  // ==== 入力欄の自動高さ調整（2026-12-14追加） ====
+  // textareaが固定の高さのままで、入力した内容が枠内スクロール無しで見えないとの指摘を受けて追加。
+  // field-sizing:content対応ブラウザ（最近のChrome系）はCSS側だけで自動的に伸びるが、
+  // 非対応環境でも同じ見た目になるよう、入力のたびに高さをscrollHeightへ合わせるJSを併用する。
+  function autoGrowTextarea_(el) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+  function autoGrowAllTextareas_() {
+    document.querySelectorAll('textarea').forEach(autoGrowTextarea_);
+  }
+  // 入力中（タイプ・削除のたび）に伸縮。
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.tagName === 'TEXTAREA') autoGrowTextarea_(e.target);
+  });
+  // 既存の内容が読み込み済みのtextarea（編集開始・OCR結果の反映等）は、タップして
+  // フォーカスした時点で一度高さを合わせる（値を書き込む全箇所に個別対応するのは煩雑なため）。
+  document.addEventListener('focusin', function (e) {
+    if (e.target && e.target.tagName === 'TEXTAREA') autoGrowTextarea_(e.target);
+  });
 
   // 右端の「一番上へ／一番下へ」ボタン（2026-11-23追加）。mainが実際にスクロールできる場合だけ
   // 全体を表示し、その中でも既に一番上／一番下にいるほうのボタンは隠す（無意味な操作を避ける）。
@@ -2791,6 +2822,7 @@
       document.getElementById('programNumberSubInput').value = ocrData.programNumberSub || '';
       var memoEl = memoFormEl_('toolMemoNew');
       memoEl.value = ocrData.memo || '';
+      autoGrowTextarea_(memoEl);
       memoEl.style.height = 'auto';
       memoEl.style.height = memoEl.scrollHeight + 'px';
 
@@ -3369,6 +3401,7 @@
     addingNewMemo = false;
     memoFormEl_('toolMemoTitleNew').value = m['タイトル'] || '';
     memoFormEl_('toolMemoNew').value = m['内容'] || '';
+    autoGrowTextarea_(memoFormEl_('toolMemoNew'));
     memoFormEl_('memoShareCheck').checked = m['共有フラグ'] === true;
     memoPhotoMgr.setFromField(m['写真URL'] || '');
     memoFormEl_('memoComposeHead').textContent =
@@ -3991,6 +4024,7 @@
     goToQi();
     editingShiageId = row['投稿ID'];
     document.getElementById('shiageContentInput').value = row['内容'] || '';
+    autoGrowTextarea_(document.getElementById('shiageContentInput'));
     document.getElementById('shiageShareCheck').checked = row['共有フラグ'] === true;
     shiagePhotoMgr.setFromField(row['写真URL'] || '');
     document.getElementById('shiageSaveBtn').textContent = 'この内容を更新する';
@@ -4082,6 +4116,7 @@
     goToQi();
     editingSenjouId = row['投稿ID'];
     document.getElementById('senjouContentInput').value = row['内容'] || '';
+    autoGrowTextarea_(document.getElementById('senjouContentInput'));
     document.getElementById('senjouShareCheck').checked = row['共有フラグ'] === true;
     setChipValue('senjouUltrasonic', row['超音波'] || '');
     document.getElementById('senjouMediaInput').value = row['バレルメディア'] || '';
@@ -4312,6 +4347,7 @@
       document.getElementById('defectGoodQtyInput').value = sub.goodQty || 0;
       document.getElementById('defectDimensionQtyInput').value = sub.dimensionCheckQty || 0;
       document.getElementById('defectNoteInput').value = sub.note || '';
+      autoGrowTextarea_(document.getElementById('defectNoteInput'));
       document.getElementById('defectDetailRows').innerHTML = '';
       var details = sub.details || [];
       if (details.length === 0) addDefectDetailRow_('', '', 0);
