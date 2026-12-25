@@ -659,11 +659,29 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
       if (col !== -1) break;
     }
     if (col === -1) continue; // 目的の列が無いタブは全データを読み込まずスキップ
-    var rowsValues = sheet.getRange(1, 1, lastRow, lastCol).getValues();
-    for (var i = 1; i < rowsValues.length; i++) {
-      var cellValue = rowsValues[i][col];
+    // 2026-12-26：進捗状況照会が全履歴化で約8.4万行になり、全セル（約245万）を毎回読むと
+    // 初回スキャンが極端に遅くなったため、検索対象の1列だけ先に読んで一致行を特定し、
+    // 一致した行だけを読み込む2段階方式に変更した（読み込み量は約1/lastCol）。
+    var colValues = sheet.getRange(2, col + 1, lastRow - 1, 1).getValues();
+    var matchedRows = [];
+    for (var i = 0; i < colValues.length; i++) {
+      var cellValue = colValues[i][0];
       if (valueSet[String(cellValue)] || valueSet[numericZubanKey_(cellValue)]) {
-        out.push(rowToObject_(header, rowsValues[i]));
+        matchedRows.push(i + 2); // シート上の行番号（1始まり、ヘッダーが1行目）
+      }
+    }
+    if (matchedRows.length > 20) {
+      // 一致行が多い場合（得意先コード等）は1行ずつ読むより、最初〜最後の範囲を1回で読む方が速い
+      var first = matchedRows[0];
+      var last = matchedRows[matchedRows.length - 1];
+      var block = sheet.getRange(first, 1, last - first + 1, lastCol).getValues();
+      for (var b = 0; b < matchedRows.length; b++) {
+        out.push(rowToObject_(header, block[matchedRows[b] - first]));
+      }
+    } else {
+      for (var m = 0; m < matchedRows.length; m++) {
+        var rowValues = sheet.getRange(matchedRows[m], 1, 1, lastCol).getValues()[0];
+        out.push(rowToObject_(header, rowValues));
       }
     }
   }
