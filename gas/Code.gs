@@ -669,33 +669,59 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
       if (col !== -1) break;
     }
     if (col === -1) continue; // 目的の列が無いタブは全データを読み込まずスキップ
-    // 2026-12-26：進捗状況照会が全履歴化で約8.4万行になり、全セル（約245万）を毎回読むと
-    // 初回スキャンが極端に遅くなったため、検索対象の1列だけ先に読んで一致行を特定し、
-    // 一致した行だけを読み込む2段階方式に変更した（読み込み量は約1/lastCol）。
-    var colValues = sheet.getRange(2, col + 1, lastRow - 1, 1).getValues();
-    var matchedRows = [];
-    for (var i = 0; i < colValues.length; i++) {
-      var cellValue = colValues[i][0];
-      if (valueSet[String(cellValue)] || valueSet[numericZubanKey_(cellValue)]) {
-        matchedRows.push(i + 2); // シート上の行番号（1始まり、ヘッダーが1行目）
-      }
+    // 2026-12-26：進捗状況照会が全履歴化で約8.4万行になり、1列をgetValuesで読むだけで約17.7秒
+    // かかることを実測で確認したため、サーバー側検索のTextFinder（同条件で約0.4秒）で一致行を
+    // 特定し、一致した行だけを読む方式に変更した。数字だけの値は先頭0の有無を問わず一致する。
+    var matchedRows = findMatchedRowsByTextFinder_(sheet, col + 1, lastRow, valueSet);
+    // 近い行（200行以内）は1ブロックにまとめて読み、離れた行は別ブロックで読む
+    var blocks = [];
+    matchedRows.forEach(function (r) {
+      var lastBlock = blocks[blocks.length - 1];
+      if (lastBlock && r - lastBlock.end <= 200) lastBlock.end = r;
+      else blocks.push({ start: r, end: r });
+    });
+    if (blocks.length > 30) {
+      // 離れた一致が非常に多い場合（得意先コード等）は呼び出し回数を抑えるため範囲全体を1回で読む
+      blocks = [{ start: matchedRows[0], end: matchedRows[matchedRows.length - 1] }];
     }
-    if (matchedRows.length > 20) {
-      // 一致行が多い場合（得意先コード等）は1行ずつ読むより、最初〜最後の範囲を1回で読む方が速い
-      var first = matchedRows[0];
-      var last = matchedRows[matchedRows.length - 1];
-      var block = sheet.getRange(first, 1, last - first + 1, lastCol).getValues();
-      for (var b = 0; b < matchedRows.length; b++) {
-        out.push(rowToObject_(header, block[matchedRows[b] - first]));
+    var wanted = {};
+    matchedRows.forEach(function (r) { wanted[r] = true; });
+    blocks.forEach(function (blk) {
+      var data = sheet.getRange(blk.start, 1, blk.end - blk.start + 1, lastCol).getValues();
+      for (var k = 0; k < data.length; k++) {
+        if (wanted[blk.start + k]) out.push(rowToObject_(header, data[k]));
       }
-    } else {
-      for (var m = 0; m < matchedRows.length; m++) {
-        var rowValues = sheet.getRange(matchedRows[m], 1, 1, lastCol).getValues()[0];
-        out.push(rowToObject_(header, rowValues));
-      }
-    }
+    });
   }
   return out;
+}
+
+/**
+ * 指定列（1始まり）から、valueSetのキー（値および数字だけの値の正規化キー）に一致するセルの
+ * シート上の行番号（昇順・重複なし）を返す。TextFinderはサーバー側で検索するため、
+ * 列全体をgetValuesで読むより桁違いに速い。
+ */
+function findMatchedRowsByTextFinder_(sheet, colNumber, lastRow, valueSet) {
+  var patterns = [];
+  var seen = {};
+  Object.keys(valueSet).forEach(function (k) {
+    var s = String(k).trim();
+    if (!s) return;
+    var p;
+    if (/^\d+$/.test(s)) {
+      p = '0*' + (s.replace(/^0+/, '') || '0');
+    } else {
+      p = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    if (!seen[p]) { seen[p] = true; patterns.push(p); }
+  });
+  if (!patterns.length) return [];
+  var regex = '^\\s*(?:' + patterns.join('|') + ')\\s*$';
+  var range = sheet.getRange(2, colNumber, lastRow - 1, 1);
+  var found = range.createTextFinder(regex).useRegularExpression(true).findAll();
+  var rowSet = {};
+  found.forEach(function (r) { rowSet[r.getRow()] = true; });
+  return Object.keys(rowSet).map(Number).sort(function (a, b) { return a - b; });
 }
 
 /**
