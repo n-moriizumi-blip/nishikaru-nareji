@@ -153,9 +153,6 @@ function doGet(e) {
     if (action === 'scanZuban') {
       return jsonResponse_(scanZuban_(e.parameter.seiban));
     }
-    if (action === 'diagFind') {
-      return jsonResponse_(diagFind_(e.parameter.seiban));
-    }
     if (action === 'role') {
       return jsonResponse_(getRole_(e.parameter.email));
     }
@@ -429,9 +426,7 @@ function lookupProcessAutofillBySeiban_(seiban) {
  * resolveZubanFromSeiban_の時点で品名・得意先は既に分かっているため、getZubanInfo_に渡してスキャンを省略する。
  */
 function scanZuban_(seiban) {
-  var t0 = Date.now();
   var resolved = resolveZubanFromSeiban_(seiban);
-  var tResolve = Date.now() - t0;
   if (resolved.error || !resolved.found || resolved.multiple) {
     // 見つからない／複数候補の場合はフロント側で処理する（追加のzubanInfo取得はしない）
     return resolved;
@@ -440,9 +435,7 @@ function scanZuban_(seiban) {
   // resolved.autofillはresolveZubanFromSeiban_がライブスキャンした場合に既に算出済み
   // （製番インデックスにヒットしてライブスキャンを省略した場合のみ、ここで1回だけ取得する。
   // 2026-11-14、同じ製造番号で進捗状況照会を複数回スキャンしていた無駄を解消）。
-  var t1 = Date.now();
   var autofill = resolved.autofill || lookupProcessAutofillBySeiban_(seiban);
-  var tAutofill = Date.now() - t1;
   // 製造番号で見つかる行は品名が入っていないシートのこともあるため（2026-08-29実データで確認）、
   // hinmeiが取れている場合だけ渡して省略し、取れていない場合はgetZubanInfo_側の
   // lookupZubanMaster_（図番での再検索）にフォールバックさせて正しさを優先する。
@@ -450,10 +443,7 @@ function scanZuban_(seiban) {
   var knownMaster = resolved.hinmei
     ? { hinmei: resolved.hinmei, tokuisaki: resolved.tokuisakiCode, tokuisakiName: autofill.customer || null }
     : null;
-  var t2 = Date.now();
   var info = getZubanInfo_(resolved.zuban, knownMaster);
-  // 速度調査用（2026-12-26）：段階ごとの所要時間(ms)。原因特定後に削除する。
-  info._timing = { resolve: tResolve, autofill: tAutofill, zubanInfo: Date.now() - t2, indexHit: !resolved.autofill };
   info.seiban = seiban;
   info.found = true;
   info.multiple = false;
@@ -722,57 +712,6 @@ function findMatchedRowsByTextFinder_(sheet, colNumber, lastRow, valueSet) {
   var rowSet = {};
   found.forEach(function (r) { rowSet[r.getRow()] = true; });
   return Object.keys(rowSet).map(Number).sort(function (a, b) { return a - b; });
-}
-
-/**
- * 速度調査用の一時診断（2026-12-26）：findRowsInSpreadsheet_の各段階の所要時間(ms)を返す。
- * 原因特定後に、この関数とdoGetのaction=diagFindごと削除する。
- */
-function diagFind_(seiban) {
-  var t = {};
-  var t0 = Date.now();
-  var ss = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID);
-  t.openById = Date.now() - t0;
-  t0 = Date.now();
-  var sheets = ss.getSheets();
-  t.getSheets = Date.now() - t0;
-  t.tabs = [];
-  for (var s = 0; s < sheets.length; s++) {
-    var sh = sheets[s];
-    var rec = { name: sh.getName() };
-    var a = Date.now();
-    var lastRow = sh.getLastRow();
-    var lastCol = sh.getLastColumn();
-    rec.getLast = Date.now() - a;
-    rec.rows = lastRow; rec.cols = lastCol;
-    if (lastRow < 2 || lastCol < 1) { t.tabs.push(rec); continue; }
-    a = Date.now();
-    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-    rec.header = Date.now() - a;
-    var col = header.indexOf('製造番号');
-    if (col === -1) { t.tabs.push(rec); continue; }
-    a = Date.now();
-    var colValues = sh.getRange(2, col + 1, lastRow - 1, 1).getValues();
-    rec.colRead = Date.now() - a;
-    a = Date.now();
-    var hit = 0;
-    for (var i = 0; i < colValues.length; i++) {
-      var v = colValues[i][0];
-      if (String(v) === String(seiban) || numericZubanKey_(v) === numericZubanKey_(seiban)) hit++;
-    }
-    rec.loop = Date.now() - a;
-    rec.hit = hit;
-    t.tabs.push(rec);
-  }
-  // TextFinder（サーバー側検索）の比較
-  var main = ss.getSheetByName('進捗状況照会');
-  var hdr = main.getRange(1, 1, 1, main.getLastColumn()).getValues()[0];
-  var mcol = hdr.indexOf('製造番号') + 1;
-  var b = Date.now();
-  var found = main.getRange(2, mcol, main.getLastRow() - 1, 1).createTextFinder(String(seiban)).matchEntireCell(true).findAll();
-  t.textFinder = { ms: Date.now() - b, hit: found.length };
-  t.total = Date.now() - t0;
-  return t;
 }
 
 /**
