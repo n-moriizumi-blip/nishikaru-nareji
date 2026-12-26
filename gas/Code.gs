@@ -153,6 +153,9 @@ function doGet(e) {
     if (action === 'scanZuban') {
       return jsonResponse_(scanZuban_(e.parameter.seiban));
     }
+    if (action === 'diagFind') {
+      return jsonResponse_(diagFind_(e.parameter.seiban));
+    }
     if (action === 'role') {
       return jsonResponse_(getRole_(e.parameter.email));
     }
@@ -693,6 +696,50 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
     }
   }
   return out;
+}
+
+/**
+ * 速度調査用の一時診断（2026-12-26）：findRowsInSpreadsheet_の各段階の所要時間(ms)を返す。
+ * 原因特定後に、この関数とdoGetのaction=diagFindごと削除する。
+ */
+function diagFind_(seiban) {
+  var t = {};
+  var t0 = Date.now();
+  var ss = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID);
+  t.openById = Date.now() - t0;
+  t0 = Date.now();
+  var sheets = ss.getSheets();
+  t.getSheets = Date.now() - t0;
+  t.tabs = [];
+  for (var s = 0; s < sheets.length; s++) {
+    var sh = sheets[s];
+    var rec = { name: sh.getName() };
+    var a = Date.now();
+    var lastRow = sh.getLastRow();
+    var lastCol = sh.getLastColumn();
+    rec.getLast = Date.now() - a;
+    rec.rows = lastRow; rec.cols = lastCol;
+    if (lastRow < 2 || lastCol < 1) { t.tabs.push(rec); continue; }
+    a = Date.now();
+    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+    rec.header = Date.now() - a;
+    var col = header.indexOf('製造番号');
+    if (col === -1) { t.tabs.push(rec); continue; }
+    a = Date.now();
+    var colValues = sh.getRange(2, col + 1, lastRow - 1, 1).getValues();
+    rec.colRead = Date.now() - a;
+    a = Date.now();
+    var hit = 0;
+    for (var i = 0; i < colValues.length; i++) {
+      var v = colValues[i][0];
+      if (String(v) === String(seiban) || numericZubanKey_(v) === numericZubanKey_(seiban)) hit++;
+    }
+    rec.loop = Date.now() - a;
+    rec.hit = hit;
+    t.tabs.push(rec);
+  }
+  t.total = Date.now() - t0;
+  return t;
 }
 
 /**
