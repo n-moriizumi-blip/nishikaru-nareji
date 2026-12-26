@@ -738,6 +738,13 @@ function diagFind_(seiban) {
     rec.hit = hit;
     t.tabs.push(rec);
   }
+  // TextFinder（サーバー側検索）の比較
+  var main = ss.getSheetByName('進捗状況照会');
+  var hdr = main.getRange(1, 1, 1, main.getLastColumn()).getValues()[0];
+  var mcol = hdr.indexOf('製造番号') + 1;
+  var b = Date.now();
+  var found = main.getRange(2, mcol, main.getLastRow() - 1, 1).createTextFinder(String(seiban)).matchEntireCell(true).findAll();
+  t.textFinder = { ms: Date.now() - b, hit: found.length };
   t.total = Date.now() - t0;
   return t;
 }
