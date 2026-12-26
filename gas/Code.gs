@@ -426,7 +426,9 @@ function lookupProcessAutofillBySeiban_(seiban) {
  * resolveZubanFromSeiban_の時点で品名・得意先は既に分かっているため、getZubanInfo_に渡してスキャンを省略する。
  */
 function scanZuban_(seiban) {
+  var t0 = Date.now();
   var resolved = resolveZubanFromSeiban_(seiban);
+  var tResolve = Date.now() - t0;
   if (resolved.error || !resolved.found || resolved.multiple) {
     // 見つからない／複数候補の場合はフロント側で処理する（追加のzubanInfo取得はしない）
     return resolved;
@@ -435,7 +437,9 @@ function scanZuban_(seiban) {
   // resolved.autofillはresolveZubanFromSeiban_がライブスキャンした場合に既に算出済み
   // （製番インデックスにヒットしてライブスキャンを省略した場合のみ、ここで1回だけ取得する。
   // 2026-11-14、同じ製造番号で進捗状況照会を複数回スキャンしていた無駄を解消）。
+  var t1 = Date.now();
   var autofill = resolved.autofill || lookupProcessAutofillBySeiban_(seiban);
+  var tAutofill = Date.now() - t1;
   // 製造番号で見つかる行は品名が入っていないシートのこともあるため（2026-08-29実データで確認）、
   // hinmeiが取れている場合だけ渡して省略し、取れていない場合はgetZubanInfo_側の
   // lookupZubanMaster_（図番での再検索）にフォールバックさせて正しさを優先する。
@@ -443,7 +447,10 @@ function scanZuban_(seiban) {
   var knownMaster = resolved.hinmei
     ? { hinmei: resolved.hinmei, tokuisaki: resolved.tokuisakiCode, tokuisakiName: autofill.customer || null }
     : null;
+  var t2 = Date.now();
   var info = getZubanInfo_(resolved.zuban, knownMaster);
+  // 速度調査用（2026-12-26）：段階ごとの所要時間(ms)。原因特定後に削除する。
+  info._timing = { resolve: tResolve, autofill: tAutofill, zubanInfo: Date.now() - t2, indexHit: !resolved.autofill };
   info.seiban = seiban;
   info.found = true;
   info.multiple = false;
