@@ -144,6 +144,7 @@ function ensureSheet_(ss, name, headers) {
 function doGet(e) {
   try {
     var action = e.parameter.action;
+    if (action === 'diagMem') { return jsonResponse_(diagMem_(e.parameter.zuban)); } // 【一時診断】
     if (action === 'zubanInfo') {
       return jsonResponse_(getZubanInfo_(e.parameter.zuban));
     }
@@ -4878,4 +4879,36 @@ function addToolCutoffFieldsColumns() {
   sheet.insertColumnsAfter(insertAt - 1, 2);
   sheet.getRange(1, insertAt, 1, 2).setValues([['突切方向', '突切刃形']]);
   Logger.log('「突切方向」「突切刃形」列を追加しました');
+}
+
+
+// 【一時診断・調査後に削除】zubanInfoのどの段階でメモリ不足になるかを切り分ける
+function diagMem_(zuban) {
+  var out = {};
+  function step(name, fn) {
+    var t = Date.now();
+    try { var r = fn(); out[name] = { ms: Date.now() - t, r: r }; }
+    catch (err) { out[name] = { ms: Date.now() - t, error: String(err) }; }
+  }
+  step('indexRow', function () { var r = findZubanIndexRow_(zuban); return r ? { hinmei: r['品名'], qi: !!r['品質情報リンク'], fk: !!r['改善計画書リンク'] } : null; });
+  step('matchCount', function () {
+    var ss = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID);
+    var sh = ss.getSheetByName('進捗状況照会');
+    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+    var col = header.indexOf('品番(図番）'); if (col === -1) col = header.indexOf('品番(図番)');
+    var vs = {}; [zuban, 'KP ' + zuban, 'CC ' + zuban].forEach(function (v) { vs[v] = true; vs[numericZubanKey_(v)] = true; });
+    var rows = findMatchedRowsByTextFinder_(sh, col + 1, lastRow, vs);
+    var blocks = 0, last = null;
+    rows.forEach(function (r) { if (last === null || r - last > 200) blocks++; last = r; });
+    return { lastRow: lastRow, lastCol: lastCol, matched: rows.length, first: rows[0], lastMatched: rows[rows.length - 1], blocks: blocks };
+  });
+  step('scanZubanMaster', function () { var m = scanZubanMaster_(zuban); return m; });
+  step('findPastTrouble', function () { return findPastTrouble_(zuban, null).length; });
+  step('readQualityLog', function () { return readQualityLog_(zuban).length; });
+  step('readToolMemo', function () { return readToolMemo_(zuban).length; });
+  step('readToolPositions', function () { return readToolPositions_(zuban).length; });
+  step('readShippingSpec', function () { return !!readShippingSpec_(zuban); });
+  step('readProcessDefects', function () { return readProcessDefects_(zuban).length; });
+  return out;
 }
