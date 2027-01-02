@@ -144,7 +144,6 @@ function ensureSheet_(ss, name, headers) {
 function doGet(e) {
   try {
     var action = e.parameter.action;
-    if (action === 'diagMem') { return jsonResponse_(diagMem_(e.parameter.zuban)); } // 【一時診断】
     if (action === 'zubanInfo') {
       return jsonResponse_(getZubanInfo_(e.parameter.zuban));
     }
@@ -604,7 +603,8 @@ function scanZubanMaster_(zuban) {
  * どのタブに目的の列があるか固定できていないため、全タブを順に探す。
  */
 function findIproRowByColumn_(columnName, value) {
-  var rows = findIproRowsByColumn_(columnName, value);
+  // 先頭の1件しか使わないため、1タブあたり1件に絞って読む（メモリ不足の予防）
+  var rows = findRowsInSpreadsheet_(IPRO_PROGRESS_SPREADSHEET_ID, columnName, value, 1);
   return rows.length > 0 ? rows[0] : null;
 }
 
@@ -633,7 +633,7 @@ function findIproRowsByColumn_(columnName, value) {
  * （以前は候補の組み合わせごとに毎回シートを開き直しており、I-PROに存在しない図番だと
  * 数分かかる不具合の原因になっていた。2026-08-31修正）。
  */
-function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
+function findRowsInSpreadsheet_(spreadsheetId, columnNames, values, maxPerSheet) {
   var columnNameList = [].concat(columnNames);
   // 数字だけの値（得意先コード・製造番号等）は、進捗状況照会側の自動連携で先頭0が
   // 不安定に付いたり落ちたりする既知の問題があるため、図番と同じくnumericZubanKey_でも
@@ -664,6 +664,10 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
     // かかることを実測で確認したため、サーバー側検索のTextFinder（同条件で約0.4秒）で一致行を
     // 特定し、一致した行だけを読む方式に変更した。数字だけの値は先頭0の有無を問わず一致する。
     var matchedRows = findMatchedRowsByTextFinder_(sheet, col + 1, lastRow, valueSet);
+    // 先頭の数件しか使わない呼び出し元（得意先名・図番の品名引き等）は、1タブあたりの件数を絞る
+    // （得意先コードは数千行に一致し、全部読むとメモリ不足になるため。2027-01-02）。
+    if (maxPerSheet && matchedRows.length > maxPerSheet) matchedRows = matchedRows.slice(0, maxPerSheet);
+    if (!matchedRows.length) continue;
     // 近い行（200行以内）は1ブロックにまとめて読み、離れた行は別ブロックで読む
     var blocks = [];
     matchedRows.forEach(function (r) {
@@ -672,8 +676,16 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values) {
       else blocks.push({ start: r, end: r });
     });
     if (blocks.length > 30) {
-      // 離れた一致が非常に多い場合（得意先コード等）は呼び出し回数を抑えるため範囲全体を1回で読む
-      blocks = [{ start: matchedRows[0], end: matchedRows[matchedRows.length - 1] }];
+      // 離れた一致が非常に多い場合は呼び出し回数を抑えるため、まとめて読む。ただし範囲全体を1回で
+      // 読むと約8.4万行×30列でメモリ不足になるため、最大3000行ごとに区切り、一致が無い区間は読まない。
+      var chunked = [];
+      var CHUNK = 3000;
+      matchedRows.forEach(function (r) {
+        var lb = chunked[chunked.length - 1];
+        if (lb && r - lb.start < CHUNK) lb.end = r;
+        else chunked.push({ start: r, end: r });
+      });
+      blocks = chunked;
     }
     var wanted = {};
     matchedRows.forEach(function (r) { wanted[r] = true; });
@@ -3092,7 +3104,7 @@ function findExistingCompanyFolder_(companyName) {
 /** 得意先コードから得意先名を引く（「進捗状況照会」に得意先コード・得意先名が同じ行に揃っているため）。 */
 function lookupTokuisakiName_(tokuisakiCode) {
   if (!tokuisakiCode) return null;
-  var rows = findRowsInSpreadsheet_(IPRO_PROGRESS_SPREADSHEET_ID, '得意先コード', tokuisakiCode);
+  var rows = findRowsInSpreadsheet_(IPRO_PROGRESS_SPREADSHEET_ID, '得意先コード', tokuisakiCode, 1);
   return rows.length > 0 ? (rows[0]['得意先名'] || null) : null;
 }
 
@@ -4881,45 +4893,3 @@ function addToolCutoffFieldsColumns() {
   Logger.log('「突切方向」「突切刃形」列を追加しました');
 }
 
-
-// 【一時診断・調査後に削除】zubanInfoのどの段階でメモリ不足になるかを切り分ける
-function diagMem_(zuban) {
-  var out = {};
-  function step(name, fn) {
-    var t = Date.now();
-    try { var r = fn(); out[name] = { ms: Date.now() - t, r: r }; }
-    catch (err) { out[name] = { ms: Date.now() - t, error: String(err) }; }
-  }
-  step('indexRow', function () { var r = findZubanIndexRow_(zuban); return r ? { hinmei: r['品名'], qi: !!r['品質情報リンク'], fk: !!r['改善計画書リンク'] } : null; });
-  step('matchCount', function () {
-    var ss = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID);
-    var sh = ss.getSheetByName('進捗状況照会');
-    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
-    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-    var col = header.indexOf('品番(図番）'); if (col === -1) col = header.indexOf('品番(図番)');
-    var vs = {}; [zuban, 'KP ' + zuban, 'CC ' + zuban].forEach(function (v) { vs[v] = true; vs[numericZubanKey_(v)] = true; });
-    var rows = findMatchedRowsByTextFinder_(sh, col + 1, lastRow, vs);
-    var blocks = 0, last = null;
-    rows.forEach(function (r) { if (last === null || r - last > 200) blocks++; last = r; });
-    return { lastRow: lastRow, lastCol: lastCol, matched: rows.length, first: rows[0], lastMatched: rows[rows.length - 1], blocks: blocks };
-  });
-  step('tokuisakiMatch', function () {
-    var sh = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID).getSheetByName('進捗状況照会');
-    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
-    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-    var col = header.indexOf('得意先コード');
-    var vs = {}; vs['01530010'] = true; vs[numericZubanKey_('01530010')] = true;
-    var rows = findMatchedRowsByTextFinder_(sh, col + 1, lastRow, vs);
-    var blocks = 0, last = null;
-    rows.forEach(function (r) { if (last === null || r - last > 200) blocks++; last = r; });
-    return { matched: rows.length, first: rows[0], lastMatched: rows[rows.length - 1], blocks: blocks, willCollapse: blocks > 30 };
-  });
-  step('lookupTokuisakiName', function () { return lookupTokuisakiName_('01530010'); });
-  step('findPastTrouble', function () { return findPastTrouble_(zuban, null).length; });
-  step('readQualityLog', function () { return readQualityLog_(zuban).length; });
-  step('readToolMemo', function () { return readToolMemo_(zuban).length; });
-  step('readToolPositions', function () { return readToolPositions_(zuban).length; });
-  step('readShippingSpec', function () { return !!readShippingSpec_(zuban); });
-  step('readProcessDefects', function () { return readProcessDefects_(zuban).length; });
-  return out;
-}
