@@ -80,11 +80,11 @@ function setupSheets() {
   ]);
 
   ensureSheet_(ss, SHEET_ZUBAN_INDEX, [
-    '図番', '品名', '得意先コード', '検査記録フォルダURL', '品質情報リンク', '改善計画書リンク', '親フォルダ名', '更新日時'
+    '図番', '品名', '得意先コード', '検査記録フォルダURL', '品質情報リンク', '改善計画書リンク', '親フォルダ名', '更新日時', '得意先名'
   ]);
 
   ensureSheet_(ss, SHEET_SEIBAN_INDEX, [
-    '製造番号', '図番', '品名', '得意先コード', '更新日時'
+    '製造番号', '図番', '品名', '得意先コード', '更新日時', '機械名', '機番', '材種名', '得意先名'
   ]);
 
   ensureSheet_(ss, SHEET_PROCESS_DEFECTS, [
@@ -250,9 +250,16 @@ function getZubanInfo_(zuban, knownMaster) {
   // knownMaster.tokuisakiNameが渡されている場合（scanZuban_が製造番号ベースの行から既に
   // 得意先名を取得済みの場合）は、得意先コードでの再スキャン（lookupTokuisakiName_）を省略する
   // （2026-11-14、同じ進捗状況照会を1リクエスト内で何度もスキャンしていた無駄の削減策の一つ）。
-  var tokuisakiName = (knownMaster && knownMaster.tokuisakiName)
-    ? knownMaster.tokuisakiName
-    : (master.tokuisaki ? lookupTokuisakiName_(master.tokuisaki) : null);
+  var tokuisakiName = (knownMaster && knownMaster.tokuisakiName) ? knownMaster.tokuisakiName : null;
+  if (!tokuisakiName && master.tokuisaki) {
+    // 図番インデックスに得意先名を保存しておき、2回目以降は進捗状況照会の再検索（約4秒）を省略する
+    var idxRow = findZubanIndexRow_(zuban);
+    tokuisakiName = idxRow && idxRow['得意先名'] ? String(idxRow['得意先名']) : null;
+    if (!tokuisakiName) {
+      tokuisakiName = lookupTokuisakiName_(master.tokuisaki);
+      if (tokuisakiName && idxRow) { try { upsertZubanIndex_(zuban, { '得意先名': tokuisakiName }); } catch (e) {} }
+    }
+  }
 
   var result = {
     zuban: zuban,
@@ -318,11 +325,15 @@ function resolveZubanFromSeiban_(seiban) {
 
   var indexed = findSeibanIndexRow_(seiban);
   if (indexed) {
-    return {
+    var indexedResult = {
       found: true, seiban: seiban, multiple: false,
       candidates: [{ zuban: indexed['図番'], hinmei: indexed['品名'] || null, tokuisakiCode: indexed['得意先コード'] || null }],
       zuban: indexed['図番'], hinmei: indexed['品名'] || null, tokuisakiCode: indexed['得意先コード'] || null
     };
+    // 機械名・材種名等も索引に保存済みなら、進捗状況照会の再検索（約4秒）を省略できる（2027-01-02）
+    var indexedAutofill = seibanIndexAutofill_(indexed);
+    if (indexedAutofill) indexedResult.autofill = indexedAutofill;
+    return indexedResult;
   }
 
   var rows = findIproRowsByColumn_('製造番号', seiban);
@@ -358,7 +369,7 @@ function resolveZubanFromSeiban_(seiban) {
   };
 
   if (!result.multiple && result.zuban) {
-    upsertSeibanIndex_(seiban, result.zuban, result.hinmei, result.tokuisakiCode);
+    upsertSeibanIndex_(seiban, result.zuban, result.hinmei, result.tokuisakiCode, result.autofill);
   }
   return result;
 }
@@ -436,6 +447,11 @@ function scanZuban_(seiban) {
   // （製番インデックスにヒットしてライブスキャンを省略した場合のみ、ここで1回だけ取得する。
   // 2026-11-14、同じ製造番号で進捗状況照会を複数回スキャンしていた無駄を解消）。
   var autofill = resolved.autofill || lookupProcessAutofillBySeiban_(seiban);
+  // 索引に機械名が無く再検索した場合は、次回以降の省略のため結果を索引へ書き戻す（機械名が
+  // まだ進捗状況照会に入っていない段階のものは、後で変わるので保存しない）
+  if (!resolved.autofill && autofill.machine && resolved.zuban) {
+    try { upsertSeibanIndex_(seiban, resolved.zuban, resolved.hinmei, resolved.tokuisakiCode, autofill); } catch (e) {}
+  }
   // 製造番号で見つかる行は品名が入っていないシートのこともあるため（2026-08-29実データで確認）、
   // hinmeiが取れている場合だけ渡して省略し、取れていない場合はgetZubanInfo_側の
   // lookupZubanMaster_（図番での再検索）にフォールバックさせて正しさを優先する。
@@ -1015,22 +1031,49 @@ function setTextFormatForIndexColumns_(sheet, rowIndex, header, columnNames) {
   });
 }
 
-function upsertSeibanIndex_(seiban, zuban, hinmei, tokuisakiCode) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SEIBAN_INDEX);
-  var newRow = [seiban, zuban, hinmei || '', tokuisakiCode || '', new Date()];
-  var values = sheet.getDataRange().getValues();
-  var header = values[0];
-  var col = header.indexOf('製造番号');
-  for (var i = 1; i < values.length; i++) {
-    if (String(values[i][col]) === String(seiban)) {
-      setTextFormatForIndexColumns_(sheet, i + 1, header, ['製造番号', '図番', '得意先コード']);
-      sheet.getRange(i + 1, 1, 1, newRow.length).setValues([newRow]);
-      return;
+function upsertSeibanIndex_(seiban, zuban, hinmei, tokuisakiCode, autofill) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SEIBAN_INDEX);
+    var values = sheet.getDataRange().getValues();
+    var header = values[0];
+    var col = header.indexOf('製造番号');
+    var fields = { '製造番号': seiban, '図番': zuban, '品名': hinmei || '', '得意先コード': tokuisakiCode || '', '更新日時': new Date() };
+    if (autofill) {
+      fields['機械名'] = autofill.machine || '';
+      fields['機番'] = autofill.machineNo || '';
+      fields['材種名'] = autofill.material || '';
+      fields['得意先名'] = autofill.customer || '';
     }
+    var textCols = ['製造番号', '図番', '得意先コード', '機番'];
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][col]) === String(seiban)) {
+        var merged = Object.assign({}, rowToObject_(header, values[i]), fields);
+        var updated = header.map(function (h) { return merged[h] !== undefined ? merged[h] : ''; });
+        setTextFormatForIndexColumns_(sheet, i + 1, header, textCols);
+        sheet.getRange(i + 1, 1, 1, header.length).setValues([updated]);
+        return;
+      }
+    }
+    var newRow = header.map(function (h) { return fields[h] !== undefined ? fields[h] : ''; });
+    var appendRowIndex = sheet.getLastRow() + 1;
+    setTextFormatForIndexColumns_(sheet, appendRowIndex, header, textCols);
+    sheet.getRange(appendRowIndex, 1, 1, newRow.length).setValues([newRow]);
+  } finally {
+    lock.releaseLock();
   }
-  var appendRowIndex = sheet.getLastRow() + 1;
-  setTextFormatForIndexColumns_(sheet, appendRowIndex, header, ['製造番号', '図番', '得意先コード']);
-  sheet.getRange(appendRowIndex, 1, 1, newRow.length).setValues([newRow]);
+}
+
+/** 製番インデックスの行から、工程内不良入力の自動入力値を取り出す。機械名が未保存なら（再検索させるため）nullを返す。 */
+function seibanIndexAutofill_(row) {
+  if (!row || !String(row['機械名'] || '').trim()) return null;
+  return {
+    machine: String(row['機械名']).trim(),
+    machineNo: String(row['機番'] || '').trim(),
+    material: String(row['材種名'] || '').trim(),
+    customer: String(row['得意先名'] || '').trim()
+  };
 }
 
 /**
@@ -4903,3 +4946,116 @@ function addToolCutoffFieldsColumns() {
   Logger.log('「突切方向」「突切刃形」列を追加しました');
 }
 
+
+
+/**
+ * 【速度改善・2027-01-02】既存の索引シートに新しい列を追加する。GASエディタで1回だけ実行すること。
+ * 製番インデックス：機械名・機番・材種名・得意先名／図番インデックス：得意先名
+ */
+function addIndexSpeedupColumns() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  function addCols(sheetName, cols) {
+    var sheet = ss.getSheetByName(sheetName);
+    if (!sheet) throw new Error(sheetName + 'シートが見つかりません');
+    var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    cols.forEach(function (c) {
+      if (header.indexOf(c) === -1) {
+        sheet.getRange(1, header.length + 1).setValue(c);
+        header.push(c);
+        Logger.log(sheetName + 'に「' + c + '」列を追加しました');
+      }
+    });
+  }
+  addCols(SHEET_SEIBAN_INDEX, ['機械名', '機番', '材種名', '得意先名']);
+  addCols(SHEET_ZUBAN_INDEX, ['得意先名']);
+  Logger.log('完了しました');
+}
+
+/** 製番インデックスの定期更新トリガー（15分ごと）を登録する。GASエディタで1回だけ実行すること。 */
+function setupSeibanSyncTrigger() {
+  deleteTriggersByHandler_('syncSeibanIndexRecent');
+  ScriptApp.newTrigger('syncSeibanIndexRecent').timeBased().everyMinutes(15).create();
+  Logger.log('15分ごとにsyncSeibanIndexRecentを実行するトリガーを登録しました');
+}
+
+/**
+ * 進捗状況照会の末尾（新しいロットが追加される側）の6000行を読み、製造番号ごとの図番・品名・得意先・
+ * 機械名・機番・材種名・得意先名を製番インデックスへ先回りで保存・更新する。QR読み取り時に
+ * 進捗状況照会を検索しなくて済むようにするための定期処理（2027-01-02）。
+ * 図番が複数ある製番、工程順=1の行が末尾範囲に無い製番は対象外（読み取り時に従来通り検索する）。
+ */
+function syncSeibanIndexRecent() {
+  var t0 = Date.now();
+  var src = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID).getSheetByName('進捗状況照会');
+  if (!src) { Logger.log('進捗状況照会タブが見つかりません'); return; }
+  var lastRow = src.getLastRow(), lastCol = src.getLastColumn();
+  var header = src.getRange(1, 1, 1, lastCol).getValues()[0];
+  var startRow = Math.max(2, lastRow - 6000 + 1);
+  var data = src.getRange(startRow, 1, lastRow - startRow + 1, lastCol).getValues();
+  var seibanCol = header.indexOf('製造番号');
+  if (seibanCol === -1) { Logger.log('製造番号列が見つかりません'); return; }
+
+  var groups = {};
+  var order = [];
+  data.forEach(function (r) {
+    var sb = String(r[seibanCol] || '').trim();
+    if (!sb) return;
+    if (!groups[sb]) { groups[sb] = []; order.push(sb); }
+    groups[sb].push(rowToObject_(header, r));
+  });
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_SEIBAN_INDEX);
+    var values = sheet.getDataRange().getValues();
+    var ih = values[0];
+    ['機械名', '機番', '材種名', '得意先名'].forEach(function (c) { requireColumnIndex_(ih, c); });
+    var sbCol = ih.indexOf('製造番号');
+    var existing = {};
+    for (var i = 1; i < values.length; i++) existing[String(values[i][sbCol])] = i;
+
+    var textCols = ['製造番号', '図番', '得意先コード', '機番'];
+    var keyCols = ['図番', '品名', '得意先コード', '機械名', '機番', '材種名', '得意先名'];
+    var newRows = [], updated = 0, skipped = 0;
+    order.forEach(function (sb) {
+      var rows = groups[sb];
+      var zubans = {};
+      rows.forEach(function (r) {
+        var z = stripZubanPrefix_(r['品番(図番）'] || r['品番(図番)']);
+        if (z) zubans[z] = true;
+      });
+      var zl = Object.keys(zubans);
+      var hasFirst = rows.some(function (r) { return Number(r['工程順']) === 1; });
+      if (zl.length !== 1 || !hasFirst) { skipped++; return; }
+      var af = extractProcessAutofillFromIproRows_(rows);
+      var fields = {
+        '製造番号': sb, '図番': zl[0], '品名': rows[0]['品名'] || '', '得意先コード': rows[0]['得意先コード'] || '',
+        '機械名': af.machine, '機番': af.machineNo, '材種名': af.material, '得意先名': af.customer, '更新日時': new Date()
+      };
+      if (existing[sb] !== undefined) {
+        var cur = rowToObject_(ih, values[existing[sb]]);
+        var same = keyCols.every(function (k) { return numericZubanKey_(cur[k]) === numericZubanKey_(fields[k]); });
+        if (same) return;
+        var merged = Object.assign({}, cur, fields);
+        var rowArr = ih.map(function (h) { return merged[h] !== undefined ? merged[h] : ''; });
+        setTextFormatForIndexColumns_(sheet, existing[sb] + 1, ih, textCols);
+        sheet.getRange(existing[sb] + 1, 1, 1, ih.length).setValues([rowArr]);
+        updated++;
+      } else {
+        newRows.push(ih.map(function (h) { return fields[h] !== undefined ? fields[h] : ''; }));
+      }
+    });
+    if (newRows.length) {
+      var startIdx = sheet.getLastRow() + 1;
+      textCols.forEach(function (c) {
+        var ci = ih.indexOf(c);
+        if (ci !== -1) sheet.getRange(startIdx, ci + 1, newRows.length, 1).setNumberFormat('@');
+      });
+      sheet.getRange(startIdx, 1, newRows.length, ih.length).setValues(newRows);
+    }
+    Logger.log('製番インデックス同期: 対象' + order.length + '件／新規' + newRows.length + '件／更新' + updated + '件／対象外' + skipped + '件／' + (Date.now() - t0) + 'ms');
+  } finally {
+    lock.releaseLock();
+  }
+}
