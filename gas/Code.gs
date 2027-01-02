@@ -145,13 +145,16 @@ function doGet(e) {
   try {
     var action = e.parameter.action;
     if (action === 'zubanInfo') {
+      // part=core：品名・得意先・過去トラだけ（先に表示する用）／part=detail：残りの投稿・仕様データ／省略：全部
+      if (e.parameter.part === 'core') return jsonResponse_(getZubanCore_(e.parameter.zuban));
+      if (e.parameter.part === 'detail') return jsonResponse_(getZubanDetail_(e.parameter.zuban));
       return jsonResponse_(getZubanInfo_(e.parameter.zuban));
     }
     if (action === 'resolveZuban') {
       return jsonResponse_(resolveZubanFromSeiban_(e.parameter.seiban));
     }
     if (action === 'scanZuban') {
-      return jsonResponse_(scanZuban_(e.parameter.seiban));
+      return jsonResponse_(scanZuban_(e.parameter.seiban, e.parameter.part));
     }
     if (action === 'role') {
       return jsonResponse_(getRole_(e.parameter.email));
@@ -226,33 +229,38 @@ function getZubanInfo_(zuban, knownMaster) {
   var cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
 
-  // knownMaster（{hinmei, tokuisaki}）が渡された場合はI-PROスキャンを省略する（scanZuban_から使用）。
-  // 未登録の図番（I-PROに存在しない等）でzubanInfoが異常に遅くなる事例が報告されたため、
-  // どの処理に時間がかかっているか特定できるよう時間計測ログを仕込む（5秒超の場合のみ記録、
-  // 通常時のログを埋もれさせないため）。2026-08-31。
-  var t0 = Date.now();
+  var core = getZubanCore_(zuban, knownMaster);
+  var detail = getZubanDetail_(zuban);
+  var result = Object.assign({}, core, detail);
+
+  try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) {} // 5分。サイズ超過等は無視して素通りさせる
+
+  return result;
+}
+
+/**
+ * 図番の情報のうち「先に画面へ出したい部分」（品名・得意先・過去トラ・共有情報）だけを返す。
+ * 残り（品質情報記録・ツール配置・出荷仕様・工程内不良の履歴）は getZubanDetail_ で別に返し、
+ * フロントは先にこちらを表示してから裏で残りを読み込む（2027-01-02、読み込み待ちの体感短縮）。
+ * knownMaster（{hinmei, tokuisaki, tokuisakiName}）が渡された場合はI-PROスキャンを省略する（scanZuban_から使用）。
+ */
+function getZubanCore_(zuban, knownMaster) {
+  if (!zuban) return { error: 'zuban is required' };
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'zubanCore:' + zuban;
+  var cached = cache.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+
   var master = knownMaster || lookupZubanMaster_(zuban);
-  var t1 = Date.now();
   var pastTrouble = findPastTrouble_(zuban, master.tokuisaki);
-  var t2 = Date.now();
-  var qualityLog = readQualityLog_(zuban);
-  var toolMemo = readToolMemo_(zuban);
-  var toolPositions = readToolPositions_(zuban);
-  var shippingSpec = readShippingSpec_(zuban);
-  var processDefects = readProcessDefects_(zuban); // ⑥画面の「過去の入力履歴」用（2026-11-08追加）
-  var t3 = Date.now();
-  if (t3 - t0 > 5000) {
-    Logger.log('getZubanInfo_が遅延（図番:' + zuban + '）: 品名等取得=' + (t1 - t0) + 'ms, 過去トラ検索=' + (t2 - t1) + 'ms, その他読み取り=' + (t3 - t2) + 'ms, 合計=' + (t3 - t0) + 'ms');
-  }
 
   // 得意先はコード（例:"1234"）で持っているため、画面表示用に名前も引いておく
   // （2026-09-22追加。工程内不良入力画面で「コードじゃなくて名前にしたい」との指摘を受けて追加）。
   // knownMaster.tokuisakiNameが渡されている場合（scanZuban_が製造番号ベースの行から既に
   // 得意先名を取得済みの場合）は、得意先コードでの再スキャン（lookupTokuisakiName_）を省略する
-  // （2026-11-14、同じ進捗状況照会を1リクエスト内で何度もスキャンしていた無駄の削減策の一つ）。
+  // （2026-11-14）。図番インデックスに保存済みの得意先名があればそれも使う（2027-01-02）。
   var tokuisakiName = (knownMaster && knownMaster.tokuisakiName) ? knownMaster.tokuisakiName : null;
   if (!tokuisakiName && master.tokuisaki) {
-    // 図番インデックスに得意先名を保存しておき、2回目以降は進捗状況照会の再検索（約4秒）を省略する
     var idxRow = findZubanIndexRow_(zuban);
     tokuisakiName = idxRow && idxRow['得意先名'] ? String(idxRow['得意先名']) : null;
     if (!tokuisakiName) {
@@ -266,23 +274,35 @@ function getZubanInfo_(zuban, knownMaster) {
     hinmei: master.hinmei,
     tokuisaki: master.tokuisaki,
     tokuisakiName: tokuisakiName,
-    pastTrouble: pastTrouble,       // 品質情報／不具合改善計画書（都度Drive検索）＋共有された品質情報記録／ツール配置メモ
-    qualityLog: qualityLog,         // 自部署の品質情報（共有フラグOFFのもの）
-    toolMemo: toolMemo,             // ツール配置メモ（一次・二次加工向け）
-    toolPositions: toolPositions,   // ツール配置ポジション（正面／背面／サイクルタイム）
-    shippingSpec: shippingSpec,     // 出荷仕様（検査・生産管理・出荷担当が入力）
-    processDefects: processDefects  // 工程内不良の投稿履歴（日付降順、⑥画面の「過去の入力履歴」用）
+    pastTrouble: pastTrouble       // 品質情報／不具合改善計画書（都度Drive検索）＋共有された品質情報記録／ツール配置メモ
   };
+  try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) {}
+  return result;
+}
 
-  try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) {} // 5分。サイズ超過等は無視して素通りさせる
+/** getZubanCore_の残り：品質情報記録・ツール配置メモ・ツール配置ポジション・出荷仕様・工程内不良の履歴。 */
+function getZubanDetail_(zuban) {
+  if (!zuban) return { error: 'zuban is required' };
+  var cache = CacheService.getScriptCache();
+  var cacheKey = 'zubanDetail:' + zuban;
+  var cached = cache.get(cacheKey);
+  if (cached) return JSON.parse(cached);
 
+  var result = {
+    qualityLog: readQualityLog_(zuban),           // 自部署の品質情報（共有フラグOFFのもの）
+    toolMemo: readToolMemo_(zuban),               // ツール配置メモ（一次・二次加工向け）
+    toolPositions: readToolPositions_(zuban),     // ツール配置ポジション（正面／背面／サイクルタイム）
+    shippingSpec: readShippingSpec_(zuban),       // 出荷仕様
+    processDefects: readProcessDefects_(zuban)    // 工程内不良の投稿履歴（日付降順、⑥画面の「過去の入力履歴」用）
+  };
+  try { cache.put(cacheKey, JSON.stringify(result), 300); } catch (e) {}
   return result;
 }
 
 /** 図番のzubanInfoキャッシュを破棄する。投稿・保存系のAPIが完了した直後に呼ぶこと。 */
 function invalidateZubanCache_(zuban) {
   if (!zuban) return;
-  try { CacheService.getScriptCache().remove('zubanInfo:' + zuban); } catch (e) {}
+  try { CacheService.getScriptCache().removeAll(['zubanInfo:' + zuban, 'zubanCore:' + zuban, 'zubanDetail:' + zuban]); } catch (e) {}
 }
 
 /**
@@ -436,7 +456,7 @@ function lookupProcessAutofillBySeiban_(seiban) {
  * をスキャンするため、QRスキャン1回あたりの待ち時間がほぼ倍になっていた（2026-08-29発見）。
  * resolveZubanFromSeiban_の時点で品名・得意先は既に分かっているため、getZubanInfo_に渡してスキャンを省略する。
  */
-function scanZuban_(seiban) {
+function scanZuban_(seiban, part) {
   var resolved = resolveZubanFromSeiban_(seiban);
   if (resolved.error || !resolved.found || resolved.multiple) {
     // 見つからない／複数候補の場合はフロント側で処理する（追加のzubanInfo取得はしない）
@@ -459,7 +479,8 @@ function scanZuban_(seiban) {
   var knownMaster = resolved.hinmei
     ? { hinmei: resolved.hinmei, tokuisaki: resolved.tokuisakiCode, tokuisakiName: autofill.customer || null }
     : null;
-  var info = getZubanInfo_(resolved.zuban, knownMaster);
+  // part==='core'の場合は品名・得意先・過去トラだけ返し、残りはフロントが別途（part=detail）読み込む
+  var info = part === 'core' ? getZubanCore_(resolved.zuban, knownMaster) : getZubanInfo_(resolved.zuban, knownMaster);
   info.seiban = seiban;
   info.found = true;
   info.multiple = false;

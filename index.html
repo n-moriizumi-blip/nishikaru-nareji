@@ -602,7 +602,7 @@
     <nav class="rail" id="rail">
       <div class="rail-brand">
         <img class="rail-mark" src="./icon-192.png" alt="">
-        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.30.0</span></div>
+        <div class="rail-brand-text">西軽精機ナレッジ<span class="app-version">v2.31.0</span></div>
       </div>
       <button type="button" class="nav-btn" id="railScanBtn" data-rail="scan">
         <span class="ic">🔍</span>
@@ -1195,8 +1195,7 @@
     // 遷移するたびにここで再描画する（旧ボタンが個別に呼んでいた再描画をまとめて引き継いだ）。
     if (name === 'history' && currentZubanData) {
       renderPastTroubleDisplay(currentZubanData);
-      renderQualityLogSection(currentZubanData);
-      renderShippingSpecDisplay(currentZubanData.shippingSpec);
+      renderDetailSections_(currentZubanData);
     }
     currentScreenName = name;
     document.querySelectorAll('.screen').forEach(function (el) {
@@ -1440,8 +1439,7 @@
     if (currentZubanData) {
       selectedDeptView = null;
       renderPastTroubleDisplay(currentZubanData);
-      renderQualityLogSection(currentZubanData);
-      renderShippingSpecDisplay(currentZubanData.shippingSpec);
+      renderDetailSections_(currentZubanData);
     }
     // ⑤品質情報記録画面は役割ごとにセクションを出し分けるが、その出し分けはgoToQi()の中でしか
     // 行われないため、⑤画面を表示中に相手を切り替えた場合はここで呼び直す（2026-11-23追加）。
@@ -1639,7 +1637,7 @@
     var scanStatusEl = document.getElementById('scanStatus');
     setLoadingText(scanStatusEl, '図番を確認しています…');
 
-    fetch(GAS_API_URL + '?action=scanZuban&seiban=' + encodeURIComponent(seiban))
+    fetch(GAS_API_URL + '?action=scanZuban&part=core&seiban=' + encodeURIComponent(seiban))
       .then(function (r) { return r.json(); })
       .then(function (data) {
         clearLoadingText(scanStatusEl);
@@ -1657,6 +1655,7 @@
           showCandidateSelect(data.candidates);
           return;
         }
+        data.detailLoaded = false; // 残り（品質情報記録・ツール配置等）は表示後に裏で読み込む
         goToZuban(data.zuban, data);
       })
       .catch(function (err) {
@@ -1804,9 +1803,12 @@
     zubanLoadingEl.classList.remove('hidden');
     setLoadingText(zubanLoadingEl, '読み込み中…');
 
-    fetch(GAS_API_URL + '?action=zubanInfo&zuban=' + encodeURIComponent(zuban))
+    fetch(GAS_API_URL + '?action=zubanInfo&part=core&zuban=' + encodeURIComponent(zuban))
       .then(function (r) { return r.json(); })
-      .then(renderZubanInfo)
+      .then(function (d) {
+        if (!d.error) d.detailLoaded = false; // 残りは表示後に裏で読み込む
+        renderZubanInfo(d);
+      })
       .catch(function (err) {
         clearLoadingText(zubanLoadingEl);
         zubanLoadingEl.textContent = '取得に失敗しました: ' + err.message;
@@ -1832,10 +1834,54 @@
     var confirmCheck = document.getElementById('confirmCheck');
     confirmCheck.checked = false;
 
-    renderQualityLogSection(data);
-
-    renderShippingSpecDisplay(data.shippingSpec);
+    renderDetailSections_(data);
     updateActionGate();
+    if (data.detailLoaded === false) loadZubanDetail_(data.zuban);
+  }
+
+  // 品質情報記録・ツール配置・出荷仕様・工程内不良の履歴（getZubanDetail_の分）に依存する表示。
+  // まだ読み込み前（detailLoaded===false）の間は、空のまま誤って「何も無い」と見せないよう隠しておく。
+  function renderDetailSections_(data) {
+    if (data.detailLoaded === false) {
+      document.getElementById('deptViewSection').style.display = 'none';
+      document.getElementById('shippingSpecWrap').style.display = 'none';
+      return;
+    }
+    renderQualityLogSection(data);
+    renderShippingSpecDisplay(data.shippingSpec);
+  }
+
+  // 図番の残りのデータ（getZubanDetail_）を裏で読み込み、届いたら②画面の該当部分を描き直す。
+  function loadZubanDetail_(zuban) {
+    var noteEl = document.getElementById('zubanLoadingNote');
+    noteEl.classList.remove('hidden');
+    setLoadingText(noteEl, '部署別の情報などを読み込み中…');
+    return fetch(GAS_API_URL + '?action=zubanInfo&part=detail&zuban=' + encodeURIComponent(zuban))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!currentZubanData || currentZubanData.zuban !== zuban) return; // 別の図番に移った後は捨てる
+        if (d.error) throw new Error(d.error);
+        clearLoadingText(noteEl);
+        noteEl.classList.add('hidden');
+        currentZubanData.qualityLog = d.qualityLog;
+        currentZubanData.toolMemo = d.toolMemo;
+        currentZubanData.toolPositions = d.toolPositions;
+        currentZubanData.shippingSpec = d.shippingSpec;
+        currentZubanData.processDefects = d.processDefects;
+        currentZubanData.detailLoaded = true;
+        renderPastTroubleDisplay(currentZubanData);
+        renderDetailSections_(currentZubanData);
+        updateActionGate();
+      })
+      .catch(function (err) {
+        if (!currentZubanData || currentZubanData.zuban !== zuban) return;
+        clearLoadingText(noteEl);
+        noteEl.innerHTML = '部署別の情報の読み込みに失敗しました（' + escapeHtml(err.message) + '）。<a href="#" id="zubanDetailRetry">もう一度読み込む</a>';
+        document.getElementById('zubanDetailRetry').addEventListener('click', function (ev) {
+          ev.preventDefault();
+          loadZubanDetail_(zuban);
+        });
+      });
   }
 
   // 過去トラ・「あなたが初挑戦です」の表示更新。確認チェックの状態には触れない
@@ -1855,7 +1901,7 @@
     // 過去トラが無くても、品質情報記録ログ（他部署分も含む）・ツール配置・出荷仕様等の
     // 何かしらの記録が既にあるなら「初」ではないため、その場合はどちらも表示しない
     // （2026-09-08、ユーザー指摘：入力が1つでもあれば初挑戦ではない）。
-    document.getElementById('freshWrap').style.display = (!hasTrouble && !hasAnyZubanData_(data)) ? 'block' : 'none';
+    document.getElementById('freshWrap').style.display = (!hasTrouble && data.detailLoaded !== false && !hasAnyZubanData_(data)) ? 'block' : 'none';
 
     if (hasTrouble) {
       var list = document.getElementById('pastTroubleList');
@@ -2106,7 +2152,9 @@
 
     var hasTrouble = (currentZubanData.pastTrouble || []).length > 0;
     var confirmCheckEl = document.getElementById('confirmCheck');
-    var confirmed = hasTrouble ? (confirmCheckEl && confirmCheckEl.checked) : true;
+    // 残りのデータ（ツール配置・出荷仕様等）の読み込みが終わるまでは、それを使う画面へは進めない
+    var detailReady = currentZubanData.detailLoaded !== false;
+    var confirmed = (hasTrouble ? (confirmCheckEl && confirmCheckEl.checked) : true) && detailReady;
 
     // 役割による表示条件は、旧updateActionGate()が画面内ボタンで使っていたのと同じ判定
     // （seizouロールまたはallAccessか等）をそのまま踏襲。紙の取込確認はツール配置と同じ扱い。
