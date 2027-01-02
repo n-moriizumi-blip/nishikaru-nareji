@@ -663,7 +663,7 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values, maxPerSheet)
     // 2026-12-26：進捗状況照会が全履歴化で約8.4万行になり、1列をgetValuesで読むだけで約17.7秒
     // かかることを実測で確認したため、サーバー側検索のTextFinder（同条件で約0.4秒）で一致行を
     // 特定し、一致した行だけを読む方式に変更した。数字だけの値は先頭0の有無を問わず一致する。
-    var matchedRows = findMatchedRowsByTextFinder_(sheet, col + 1, lastRow, valueSet);
+    var matchedRows = findMatchedRowsByTextFinder_(sheet, col + 1, lastRow, valueSet, maxPerSheet);
     // 先頭の数件しか使わない呼び出し元（得意先名・図番の品名引き等）は、1タブあたりの件数を絞る
     // （得意先コードは数千行に一致し、全部読むとメモリ不足になるため。2027-01-02）。
     if (maxPerSheet && matchedRows.length > maxPerSheet) matchedRows = matchedRows.slice(0, maxPerSheet);
@@ -704,7 +704,7 @@ function findRowsInSpreadsheet_(spreadsheetId, columnNames, values, maxPerSheet)
  * シート上の行番号（昇順・重複なし）を返す。TextFinderはサーバー側で検索するため、
  * 列全体をgetValuesで読むより桁違いに速い。
  */
-function findMatchedRowsByTextFinder_(sheet, colNumber, lastRow, valueSet) {
+function findMatchedRowsByTextFinder_(sheet, colNumber, lastRow, valueSet, maxCount) {
   var patterns = [];
   var seen = {};
   Object.keys(valueSet).forEach(function (k) {
@@ -721,9 +721,19 @@ function findMatchedRowsByTextFinder_(sheet, colNumber, lastRow, valueSet) {
   if (!patterns.length) return [];
   var regex = '^\\s*(?:' + patterns.join('|') + ')\\s*$';
   var range = sheet.getRange(2, colNumber, lastRow - 1, 1);
-  var found = range.createTextFinder(regex).useRegularExpression(true).findAll();
+  var finder = range.createTextFinder(regex).useRegularExpression(true);
   var rowSet = {};
-  found.forEach(function (r) { rowSet[r.getRow()] = true; });
+  if (maxCount) {
+    // 先頭の数件だけ欲しい場合は、findAllで全一致（得意先コードは数万行になり得る）のRangeを
+    // 作らず、findNextで必要な件数だけ取る（メモリ不足の予防）。
+    for (var n = 0; n < maxCount; n++) {
+      var hit = finder.findNext();
+      if (!hit) break;
+      rowSet[hit.getRow()] = true;
+    }
+  } else {
+    finder.findAll().forEach(function (r) { rowSet[r.getRow()] = true; });
+  }
   return Object.keys(rowSet).map(Number).sort(function (a, b) { return a - b; });
 }
 
