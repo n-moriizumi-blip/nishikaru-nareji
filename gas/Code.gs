@@ -4903,7 +4903,18 @@ function diagMem_(zuban) {
     rows.forEach(function (r) { if (last === null || r - last > 200) blocks++; last = r; });
     return { lastRow: lastRow, lastCol: lastCol, matched: rows.length, first: rows[0], lastMatched: rows[rows.length - 1], blocks: blocks };
   });
-  step('scanZubanMaster', function () { var m = scanZubanMaster_(zuban); return m; });
+  step('tokuisakiMatch', function () {
+    var sh = SpreadsheetApp.openById(IPRO_PROGRESS_SPREADSHEET_ID).getSheetByName('進捗状況照会');
+    var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+    var header = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+    var col = header.indexOf('得意先コード');
+    var vs = {}; vs['01530010'] = true; vs[numericZubanKey_('01530010')] = true;
+    var rows = findMatchedRowsByTextFinder_(sh, col + 1, lastRow, vs);
+    var blocks = 0, last = null;
+    rows.forEach(function (r) { if (last === null || r - last > 200) blocks++; last = r; });
+    return { matched: rows.length, first: rows[0], lastMatched: rows[rows.length - 1], blocks: blocks, willCollapse: blocks > 30 };
+  });
+  step('lookupTokuisakiName', function () { return lookupTokuisakiName_('01530010'); });
   step('findPastTrouble', function () { return findPastTrouble_(zuban, null).length; });
   step('readQualityLog', function () { return readQualityLog_(zuban).length; });
   step('readToolMemo', function () { return readToolMemo_(zuban).length; });
