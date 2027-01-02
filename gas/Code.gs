@@ -235,12 +235,19 @@ function getZubanInfo_(zuban, knownMaster) {
   var t1 = Date.now();
   var pastTrouble = findPastTrouble_(zuban, master.tokuisaki);
   var t2 = Date.now();
+  var _q = Date.now();
   var qualityLog = readQualityLog_(zuban);
+  var _q1 = Date.now();
   var toolMemo = readToolMemo_(zuban);
+  var _q2 = Date.now();
   var toolPositions = readToolPositions_(zuban);
+  var _q3 = Date.now();
   var shippingSpec = readShippingSpec_(zuban);
-  var processDefects = readProcessDefects_(zuban); // ⑥画面の「過去の入力履歴」用（2026-11-08追加）
+  var _q4 = Date.now();
+  var processDefects = readProcessDefects_(zuban);
+  if (globalThis.__T) { globalThis.__T.qlog = _q1 - _q; globalThis.__T.memo = _q2 - _q1; globalThis.__T.pos = _q3 - _q2; globalThis.__T.ship = _q4 - _q3; globalThis.__T.defects = Date.now() - _q4; } // ⑥画面の「過去の入力履歴」用（2026-11-08追加）
   var t3 = Date.now();
+  if (globalThis.__T) { globalThis.__T.master = t1 - t0; globalThis.__T.pastTrouble = t2 - t1; }
   if (t3 - t0 > 5000) {
     Logger.log('getZubanInfo_が遅延（図番:' + zuban + '）: 品名等取得=' + (t1 - t0) + 'ms, 過去トラ検索=' + (t2 - t1) + 'ms, その他読み取り=' + (t3 - t2) + 'ms, 合計=' + (t3 - t0) + 'ms');
   }
@@ -437,7 +444,9 @@ function lookupProcessAutofillBySeiban_(seiban) {
  * resolveZubanFromSeiban_の時点で品名・得意先は既に分かっているため、getZubanInfo_に渡してスキャンを省略する。
  */
 function scanZuban_(seiban) {
+  var _T0 = Date.now(); globalThis.__T = {}; // 【一時計測】
   var resolved = resolveZubanFromSeiban_(seiban);
+  globalThis.__T.resolve = Date.now() - _T0;
   if (resolved.error || !resolved.found || resolved.multiple) {
     // 見つからない／複数候補の場合はフロント側で処理する（追加のzubanInfo取得はしない）
     return resolved;
@@ -459,7 +468,9 @@ function scanZuban_(seiban) {
   var knownMaster = resolved.hinmei
     ? { hinmei: resolved.hinmei, tokuisaki: resolved.tokuisakiCode, tokuisakiName: autofill.customer || null }
     : null;
+  var _T2 = Date.now();
   var info = getZubanInfo_(resolved.zuban, knownMaster);
+  globalThis.__T.info = Date.now() - _T2; globalThis.__T.total = Date.now() - _T0; info._timing = globalThis.__T;
   info.seiban = seiban;
   info.found = true;
   info.multiple = false;
